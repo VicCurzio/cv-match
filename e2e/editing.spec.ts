@@ -56,7 +56,7 @@ test('a new job goes first, with no invented date, and takes the date as people 
   await page.goto('editor')
   await page.getByRole('button', { name: 'Agregar puesto' }).click()
 
-  const since = page.getByLabel('Desde (AAAA-MM)').first()
+  const since = page.getByLabel('Desde (mes y año)').first()
   await expect(since).toHaveValue('')
   await expect(page.getByText(/le falta la fecha de inicio/)).toBeVisible()
   // Saved like this, it still opens.

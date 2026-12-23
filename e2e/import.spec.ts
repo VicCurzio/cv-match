@@ -25,8 +25,8 @@ test('an imported resume with years written together is still there after a relo
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Camila Prueba' })).toBeVisible()
   await expect(page.getByText(/no lo pudimos leer/)).toHaveCount(0)
-  await expect(page.getByLabel('Terminó (AAAA-MM)')).toHaveValue('2019-12')
-  await expect(page.getByLabel('Desde (AAAA-MM)')).toHaveValue('2018-01')
+  await expect(page.getByLabel('Terminó (mes y año)')).toHaveValue('2019-12')
+  await expect(page.getByLabel('Desde (mes y año)')).toHaveValue('2018-01')
   // Courses and languages used to be read and thrown away.
   await expect(page.getByLabel('Curso o certificación')).toHaveValue('Excel avanzado')
   await expect(page.getByLabel('Idioma', { exact: true })).toHaveValue('Portugués')

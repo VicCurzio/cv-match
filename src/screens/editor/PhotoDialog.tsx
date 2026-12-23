@@ -72,7 +72,7 @@ export function PhotoDialog({ file, onDone, onError, onClose }: Props) {
           <h2 className="text-base font-semibold">{copy.photo.frameTitle}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{copy.photo.frameHint}</p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Cerrar" onClick={onClose}>
+        <Button variant="ghost" size="icon" aria-label={copy.editor.close} onClick={onClose}>
           <X />
         </Button>
       </div>

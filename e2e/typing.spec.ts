@@ -11,8 +11,8 @@ test('a date left half-typed does not make the saved resume unreadable', async (
   await page.goto('editor')
   await expect(page.getByRole('heading', { name: 'Laura Pérez' })).toBeVisible()
 
-  await page.getByLabel('Desde (AAAA-MM)').fill('2024-1')
-  await page.getByLabel('Hasta (AAAA-MM)').fill('20')
+  await page.getByLabel('Desde (mes y año)').fill('2024-1')
+  await page.getByLabel('Hasta (mes y año)').fill('20')
   await afterAutosave(page)
   await page.reload()
 
@@ -24,7 +24,7 @@ test('a half-typed date says it is not saved yet, and the last good one stays', 
   await seed(page, savedDocument())
   await page.goto('editor')
 
-  const since = page.getByLabel('Desde (AAAA-MM)')
+  const since = page.getByLabel('Desde (mes y año)')
   await since.fill('2024-1')
   await expect(page.getByText('Todavía no se guarda: usá el formato 03/2021 o 2021-03.')).toBeVisible()
   await expect(since).toHaveAttribute('aria-invalid', 'true')

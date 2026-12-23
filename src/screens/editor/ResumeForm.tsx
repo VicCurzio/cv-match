@@ -284,34 +284,34 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
       <Section title={copy.editor.personal}>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
-            label="Nombre y apellido"
+            label={copy.fields.fullName}
             value={resume.personal.fullName}
             onChange={(e) => patchPersonal({ fullName: e.target.value })}
           />
           <TextField
-            label="Título"
-            hint="En qué trabajás, en tres o cuatro palabras."
+            label={copy.fields.title}
+            hint={copy.fields.headlineHint}
             value={resume.personal.headline}
             onChange={(e) => patchPersonal({ headline: e.target.value })}
           />
           <TextField
-            label="Correo electrónico"
+            label={copy.fields.email}
             type="email"
             value={resume.personal.email}
             onChange={(e) => patchPersonal({ email: e.target.value })}
           />
           <TextField
-            label="Teléfono"
+            label={copy.fields.phone}
             value={resume.personal.phone}
             onChange={(e) => patchPersonal({ phone: e.target.value })}
           />
           <TextField
-            label="Ciudad"
+            label={copy.fields.city}
             value={resume.personal.city}
             onChange={(e) => patchPersonal({ city: e.target.value })}
           />
           <TextField
-            label={profile.id === 'AR' ? 'Provincia' : 'País'}
+            label={profile.id === 'AR' ? copy.fields.province : copy.fields.country}
             value={
               (profile.id === 'AR' ? resume.personal.province : resume.personal.country) ?? ''
             }
@@ -322,12 +322,12 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             }
           />
           <TextField
-            label="LinkedIn"
+            label={copy.fields.linkedin}
             value={resume.personal.linkedin ?? ''}
             onChange={(e) => patchPersonal({ linkedin: e.target.value })}
           />
           <TextField
-            label="Sitio o portfolio"
+            label={copy.fields.website}
             value={resume.personal.website ?? ''}
             onChange={(e) => patchPersonal({ website: e.target.value })}
           />
@@ -339,7 +339,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             {resume.personal.photo ? (
               <img
                 src={resume.personal.photo}
-                alt="Tu foto de perfil"
+                alt={copy.fields.photoAlt}
                 className="size-14 rounded-full object-cover"
               />
             ) : null}
@@ -419,7 +419,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
 
       <Section title={copy.editor.summary} description={copy.editor.summaryHint}>
         <TextAreaField
-          label="Perfil"
+          label={copy.fields.summary}
           value={resume.summary}
           onChange={(e) => onChange((current) => ({ ...current, summary: e.target.value }))}
         />
@@ -458,19 +458,19 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
           <div key={item.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField
-                label="Puesto"
+                label={copy.fields.role}
                 value={item.role}
                 onChange={(e) => patchExperience(index, { role: e.target.value })}
               />
               <TextField
-                label="Empresa"
+                label={copy.fields.company}
                 value={item.company}
                 onChange={(e) => patchExperience(index, { company: e.target.value })}
               />
               <DateField
-                label="Desde (AAAA-MM)"
+                label={copy.fields.since}
                 placeholder="03/2021"
-                example="03/2021 o 2021-03"
+                example={copy.fields.sinceExample}
                 value={item.startDate}
                 schema={yearMonth}
                 hint={item.startDate ? undefined : copy.editor.startMissing}
@@ -478,9 +478,9 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
                 onCommit={(date) => patchExperience(index, { startDate: date })}
               />
               <DateField
-                label="Hasta (AAAA-MM)"
-                placeholder="Vacío = actualidad"
-                example="11/2023 o 2023-11, o vacío si seguís ahí"
+                label={copy.fields.until}
+                placeholder={copy.fields.untilPlaceholder}
+                example={copy.fields.untilExample}
                 value={item.endDate ?? ''}
                 schema={yearMonth}
                 allowEmpty
@@ -489,8 +489,8 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             </div>
 
             <TextAreaField
-              label="Qué hiciste (una línea por punto)"
-              hint="Empezá con un verbo y sumá números: cuántos, cuánto tiempo, cuánto mejoraste."
+              label={copy.fields.bullets}
+              hint={copy.fields.bulletsHint}
               value={item.bullets.join('\n')}
               onChange={(e) => patchExperience(index, { bullets: e.target.value.split('\n') })}
             />
@@ -525,31 +525,31 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
         {resume.education.map((item, index) => (
           <div key={item.id} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
             <TextField
-              label="Título"
+              label={copy.fields.title}
               value={item.title}
               onChange={(e) => patchEducation(index, { title: e.target.value })}
             />
             <TextField
-              label="Institución"
+              label={copy.fields.institution}
               value={item.institution}
               onChange={(e) => patchEducation(index, { institution: e.target.value })}
             />
             <DateField
-              label="Terminó (AAAA-MM)"
+              label={copy.fields.finished}
               placeholder="12/2019"
-              example="12/2019 o 2019-12"
+              example={copy.fields.finishedExample}
               value={item.endDate ?? ''}
               schema={yearMonth}
               allowEmpty
               onCommit={(date) => patchEducation(index, { endDate: date || undefined })}
             />
             <SelectField
-              label="Estado"
+              label={copy.fields.status}
               value={item.inProgress ? 'yes' : 'no'}
               onChange={(e) => patchEducation(index, { inProgress: e.target.value === 'yes' })}
             >
-              <option value="no">Terminado</option>
-              <option value="yes">En curso</option>
+              <option value="no">{copy.fields.done}</option>
+              <option value="yes">{copy.fields.inProgress}</option>
             </SelectField>
             <div className="sm:col-span-2">
               {actions('education', index, item.title, copy.editor.unnamed.study)}
@@ -582,38 +582,38 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
         {resume.courses.map((item, index) => (
           <div key={item.id} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
             <TextField
-              label="Curso o certificación"
+              label={copy.fields.course}
               value={item.title}
               onChange={(e) => patchCourse(index, { title: e.target.value })}
             />
             <TextField
-              label="Dónde lo hiciste"
+              label={copy.fields.courseInstitution}
               value={item.institution}
               onChange={(e) => patchCourse(index, { institution: e.target.value })}
             />
             <DateField
-              label="Terminó"
-              hint="El año solo alcanza: 2025. Si te acordás el mes, 2025-03."
+              label={copy.fields.courseFinished}
+              hint={copy.fields.courseFinishedHint}
               placeholder="2025"
-              example="2025 o 2025-03"
+              example={copy.fields.courseFinishedExample}
               value={item.endDate ?? ''}
               schema={yearOrMonth}
               allowEmpty
               onCommit={(date) => patchCourse(index, { endDate: date || undefined })}
             />
             <TextField
-              label="Detalle (opcional)"
-              hint="Horas, o número de certificado."
+              label={copy.fields.courseDetail}
+              hint={copy.fields.courseDetailHint}
               value={item.detail ?? ''}
               onChange={(e) => patchCourse(index, { detail: e.target.value || undefined })}
             />
             <SelectField
-              label="Estado"
+              label={copy.fields.status}
               value={item.inProgress ? 'yes' : 'no'}
               onChange={(e) => patchCourse(index, { inProgress: e.target.value === 'yes' })}
             >
-              <option value="no">Terminado</option>
-              <option value="yes">En curso</option>
+              <option value="no">{copy.fields.done}</option>
+              <option value="yes">{copy.fields.inProgress}</option>
             </SelectField>
             <div className="sm:col-span-2">
               {actions('courses', index, item.title, copy.editor.unnamed.course)}
@@ -624,8 +624,8 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
 
       <Section title={copy.editor.skills}>
         <TextAreaField
-          label="Habilidades (una por línea)"
-          hint="Sumá herramientas y sistemas concretos, no solo cualidades personales."
+          label={copy.fields.skills}
+          hint={copy.fields.skillsHint}
           value={resume.skills.join('\n')}
           onChange={(e) =>
             onChange((current) => ({ ...current, skills: e.target.value.split('\n') }))
@@ -659,13 +659,13 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
           <div key={item.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <TextField
-                label="Idioma"
+                label={copy.fields.language}
                 value={item.name}
                 onChange={(e) => patchLanguage(index, { name: e.target.value })}
               />
               <TextField
-                label="Nivel"
-                placeholder="Nativo, B2, Intermedio"
+                label={copy.fields.level}
+                placeholder={copy.fields.levelPlaceholder}
                 list="language-levels"
                 value={item.level}
                 onChange={(e) => patchLanguage(index, { level: e.target.value })}

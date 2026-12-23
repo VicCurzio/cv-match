@@ -1,7 +1,7 @@
 import { Children } from 'react'
 import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 import type { Resume } from '@/domain/resume/resumeSchema'
-import { PAGE, formatRange, formatYearMonth, languageLevel } from '@/templates/shared/format'
+import { PAGE, bulletBlocks, formatRange, staysWhole, formatYearMonth, languageLevel } from '@/templates/shared/format'
 import { LABELS, type Locale } from '@/templates/shared/labels'
 
 /**
@@ -111,7 +111,7 @@ interface Props {
 }
 
 /**
- * A section may be split across pages; a single entry may not. See the same
+ * A section may be split across pages, and a job between its bullets. See the same
  * note in the Harvard template: `wrap={false}` here meant a section longer than
  * one page was drawn past the bottom margin and the overflow was lost.
  */
@@ -130,6 +130,15 @@ function MainSection({ title, children }: { title: string; children: React.React
       {rest}
     </View>
   )
+}
+
+function Bullets({ items }: { items: string[] }) {
+  return items.map((bullet, index) => (
+    <View key={index} style={styles.bulletRow}>
+      <Text style={styles.bulletMark}>-</Text>
+      <Text style={styles.bulletText}>{bullet}</Text>
+    </View>
+  ))
 }
 
 export function ModernResume({ resume, locale = 'es' }: Props) {
@@ -186,30 +195,39 @@ export function ModernResume({ resume, locale = 'es' }: Props) {
           </View>
 
           {resume.summary.trim() ? (
-            <MainSection title={l.summary}>
+            // Not a `MainSection`: see the Harvard template.
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{l.summary}</Text>
+              <View style={styles.sectionRule} />
               <Text style={styles.summary}>{resume.summary}</Text>
-            </MainSection>
+            </View>
           ) : null}
 
           {resume.experience.length > 0 ? (
             <MainSection title={l.experience}>
-              {resume.experience.map((item) => (
-                <View key={item.id} style={styles.entry} wrap={false}>
+              {resume.experience.flatMap((item) => {
+              // Flat, not one element per job: the page may break between bullets.
+              const { lead, rest } = bulletBlocks(item.bullets)
+              return [
+                <View key={item.id} style={rest.length > 0 ? undefined : styles.entry} wrap={false}>
                   <Text style={styles.role}>{item.role}</Text>
                   <Text style={styles.company}>
                     {[item.company, item.location].filter(Boolean).join(' - ')}
                   </Text>
                   <Text style={styles.dates}>{formatRange(item, locale)}</Text>
-                  {item.bullets
-                    .filter((b) => b.trim())
-                    .map((bullet, index) => (
-                      <View key={index} style={styles.bulletRow}>
-                        <Text style={styles.bulletMark}>-</Text>
-                        <Text style={styles.bulletText}>{bullet}</Text>
-                      </View>
-                    ))}
-                </View>
-              ))}
+                  <Bullets items={lead} />
+                </View>,
+                ...rest.map((block, index) => (
+                  <View
+                    key={`${item.id}-${index}`}
+                    style={index === rest.length - 1 ? styles.entry : undefined}
+                    wrap={!staysWhole(block)}
+                  >
+                    <Bullets items={block} />
+                  </View>
+                )),
+              ]
+            })}
             </MainSection>
           ) : null}
 

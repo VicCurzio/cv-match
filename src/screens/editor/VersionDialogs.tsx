@@ -27,7 +27,7 @@ export function NewVersionDialog({
           <h2 className="text-base font-semibold">{copy.versions.newTitle}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{copy.versions.newSubtitle}</p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Cerrar" onClick={onClose}>
+        <Button variant="ghost" size="icon" aria-label={copy.editor.close} onClick={onClose}>
           <X />
         </Button>
       </div>
@@ -44,13 +44,13 @@ export function NewVersionDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label={copy.versions.company}
-            placeholder="Banco Columbia"
+            placeholder={copy.fields.companyPlaceholder}
             value={company}
             onChange={(e) => setCompany(e.target.value)}
           />
           <TextField
             label={copy.versions.role}
-            placeholder="Oficial de atención"
+            placeholder={copy.fields.rolePlaceholder}
             value={role}
             onChange={(e) => setRole(e.target.value)}
           />

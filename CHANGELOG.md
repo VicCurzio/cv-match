@@ -12,10 +12,12 @@ Versionado según [SemVer](https://semver.org/lang/es/).
 - **"Deshacer"** al quitar un puesto, estudio, curso o idioma.
 - El inicio avisa que borrar los datos del navegador borra el CV, y la app le pide al navegador que no los descarte por falta de espacio.
 - El panel marca un puesto sin fecha de inicio y los caracteres que el PDF no puede mostrar.
-- En CI: axe sobre todas las pantallas en los dos temas, contraste del borde de los campos y un tope de peso para el inicio y el editor.
+- En CI: axe sobre todas las pantallas en los dos temas, los flujos en Firefox y en WebKit (Safari) además de Chromium, contraste del borde de los campos y un tope de peso para el inicio y el editor.
 
 ### Corregido
 
+- **Un puesto largo salía con los renglones encimados** en el PDF, y un perfil muy largo se caía de la hoja. Ahora siguen en la página siguiente.
+- En la plantilla Harvard el título se imprimía pegado al nombre.
 - **Los títulos del PDF se leían cortados** ("EX P ER I ENCIA L AB ORAL"): las plantillas ya no separan letras ni justifican el texto.
 - Flechas, viñetas pegadas y acentos partidos salían como otra letra en el PDF.
 - **El importador descartaba cursos e idiomas**, y los puestos sin un rango de fechas. Ahora los trae, o los muestra como texto sin ubicar. También avisa si va a reemplazar datos.

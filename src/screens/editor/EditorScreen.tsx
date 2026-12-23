@@ -187,14 +187,14 @@ export function EditorScreen({ state }: { state: ResumeState }) {
           </select>
 
           <select
-            aria-label="Plantilla"
+            aria-label={copy.editor.template}
             className="h-9 min-w-0 max-w-full rounded-lg border border-control bg-card px-3 text-base sm:text-sm disabled:opacity-50"
             value={settings.template}
             disabled={settings.atsMode}
             onChange={(e) => setSettings({ template: e.target.value as 'harvard' | 'modern' })}
           >
-            <option value="modern">Moderna (la lee una persona)</option>
-            <option value="harvard">Harvard (pasa filtros automáticos)</option>
+            <option value="modern">{copy.editor.templateModern}</option>
+            <option value="harvard">{copy.editor.templateHarvard}</option>
           </select>
 
           <label className="flex h-9 items-center gap-2 rounded-lg border border-control bg-card px-3 text-sm">
@@ -203,7 +203,7 @@ export function EditorScreen({ state }: { state: ResumeState }) {
               checked={settings.atsMode}
               onChange={(e) => toggleAts(e.target.checked)}
             />
-            Filtro automático
+            {copy.editor.atsMode}
           </label>
         </div>
       </header>

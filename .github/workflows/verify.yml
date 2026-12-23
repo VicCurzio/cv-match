@@ -18,8 +18,8 @@ jobs:
       - run: npm ci
       # oxlint, tsc, the layer guard with its self-test, and the suite.
       - run: npm run verify
-      - run: npx playwright install --with-deps chromium
-      # The flows a person goes through, in a real browser, against the production
+      - run: npx playwright install --with-deps chromium firefox webkit
+      # The flows a person goes through, in the three browser engines, against the production
       # build: routes and Back, versions, the preview under the CSP, two tabs.
       - run: npm run test:e2e
       # The build the tests just used: its addresses, and how much it weighs.

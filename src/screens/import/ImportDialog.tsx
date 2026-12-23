@@ -112,7 +112,7 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
           <h2 className="text-base font-semibold">{copy.import.title}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{copy.import.subtitle}</p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Cerrar" onClick={onClose}>
+        <Button variant="ghost" size="icon" aria-label={copy.editor.close} onClick={onClose}>
           <X />
         </Button>
       </div>
@@ -230,19 +230,19 @@ function Review({
 
       <div>
         <Row
-          label="Nombre y título"
+          label={copy.fields.importHeader}
           value={[draft.fullName, draft.headline].filter(Boolean).join(' — ')}
           checked={picks.identity}
           onToggle={() => onToggle('identity')}
         />
         <Row
-          label="Contacto"
+          label={copy.fields.importContact}
           value={[draft.email, draft.phone, draft.city, draft.linkedin].filter(Boolean).join(' · ')}
           checked={picks.contact}
           onToggle={() => onToggle('contact')}
         />
         <Row
-          label="Perfil profesional"
+          label={copy.fields.importSummary}
           value={draft.summary}
           checked={picks.summary}
           onToggle={() => onToggle('summary')}

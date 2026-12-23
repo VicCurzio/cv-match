@@ -5,7 +5,9 @@ import { LABELS, type Locale } from '@/templates/shared/labels'
 import {
   PAGE,
   contactParts,
+  bulletBlocks,
   formatRange,
+  staysWhole,
   formatYearMonth,
   languageLevel,
 } from '@/templates/shared/format'
@@ -36,6 +38,8 @@ const styles = StyleSheet.create({
   name: {
     fontFamily: 'Times-Bold',
     fontSize: 20,
+    // Its own: the page's is computed for 10 pt, and the title was printed over the name.
+    lineHeight: 1.2,
     textAlign: 'center',
   },
   headline: {
@@ -143,6 +147,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
+function Bullets({ items }: { items: string[] }) {
+  return items.map((bullet, index) => (
+    <View key={index} style={styles.bulletRow}>
+      <Text style={styles.bulletMark}>-</Text>
+      <Text style={styles.bulletText}>{bullet}</Text>
+    </View>
+  ))
+}
+
 export function HarvardResume({ resume, locale = 'es' }: Props) {
   const l = LABELS[locale]
   const contact = contactParts(resume)
@@ -166,15 +179,21 @@ export function HarvardResume({ resume, locale = 'es' }: Props) {
         </View>
 
         {resume.summary.trim() ? (
-          <Section title={l.summary}>
+          // Not a `Section`: always at the top of page one, so its heading cannot be
+          // left alone at the foot, and a long profile has to be able to break.
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{l.summary}</Text>
             <Text style={styles.summary}>{resume.summary}</Text>
-          </Section>
+          </View>
         ) : null}
 
         {resume.experience.length > 0 ? (
           <Section title={l.experience}>
-            {resume.experience.map((item) => (
-              <View key={item.id} style={styles.entry} wrap={false}>
+            {resume.experience.flatMap((item) => {
+              // Flat, not one element per job: the page may break between bullets.
+              const { lead, rest } = bulletBlocks(item.bullets)
+              return [
+                <View key={item.id} style={rest.length > 0 ? undefined : styles.entry} wrap={false}>
                 <View style={styles.entryHead}>
                   <Text style={styles.role}>{item.role}</Text>
                   <Text style={styles.dates}>{formatRange(item, locale)}</Text>
@@ -182,16 +201,19 @@ export function HarvardResume({ resume, locale = 'es' }: Props) {
                 <Text style={styles.company}>
                   {[item.company, item.location].filter(Boolean).join(' - ')}
                 </Text>
-                {item.bullets
-                  .filter((b) => b.trim())
-                  .map((bullet, index) => (
-                    <View key={index} style={styles.bulletRow}>
-                      <Text style={styles.bulletMark}>-</Text>
-                      <Text style={styles.bulletText}>{bullet}</Text>
-                    </View>
-                  ))}
-              </View>
-            ))}
+                  <Bullets items={lead} />
+                </View>,
+                ...rest.map((block, index) => (
+                  <View
+                    key={`${item.id}-${index}`}
+                    style={index === rest.length - 1 ? styles.entry : undefined}
+                    wrap={!staysWhole(block)}
+                  >
+                    <Bullets items={block} />
+                  </View>
+                )),
+              ]
+            })}
           </Section>
         ) : null}
 
