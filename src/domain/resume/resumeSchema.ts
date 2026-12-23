@@ -1,5 +1,9 @@
 import { z } from 'zod'
 
+// Zod tries `eval` to go faster. The page's Content-Security-Policy blocks it, as
+// it should, and Firefox reports that as an error on every visit.
+z.config({ jitless: true })
+
 /**
  * The resume schema is the single source of truth.
  *

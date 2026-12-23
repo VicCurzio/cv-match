@@ -37,3 +37,15 @@ test('on a phone, downloading is above the form', async ({ page }) => {
   const name = await page.getByLabel('Nombre y apellido').boundingBox()
   expect(download?.y ?? Infinity).toBeLessThan(name?.y ?? 0)
 })
+
+test('nothing the app does is stopped by its own security policy', async ({ page }) => {
+  await page.addInitScript(() => {
+    addEventListener('securitypolicyviolation', (event) => {
+      document.documentElement.dataset.blocked = `${event.violatedDirective} ${event.blockedURI}`
+    })
+  })
+  await seed(page, savedDocument())
+  await page.goto('editor')
+  await expect(page.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled({ timeout: 20_000 })
+  expect(await page.locator('html').getAttribute('data-blocked')).toBeNull()
+})
