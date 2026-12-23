@@ -10,7 +10,8 @@ test('an imported resume with years written together is still there after a relo
   await source.setContent(`
     <h1>Camila Prueba</h1><p>Cajera</p><p>camila@example.com</p><p>Tel 221 555-0100</p>
     <h2>Experiencia</h2><p>Cajera - Supermercado Sur</p><p>2018/19 - 2020/21</p><p>- Atendí 40 clientes por día</p>
-    <h2>Educación</h2><p>Bachiller en Economía 2015-2019</p><p>Colegio Nacional</p>`)
+    <h2>Educación</h2><p>Bachiller en Economía 2015-2019</p><p>Colegio Nacional</p>
+    <h2>Cursos</h2><p>Excel avanzado - UTN 2023</p><h2>Idiomas</h2><p>Portugués B1</p>`)
   const pdf = await source.pdf()
   await source.close()
 
@@ -26,5 +27,8 @@ test('an imported resume with years written together is still there after a relo
   await expect(page.getByText(/no lo pudimos leer/)).toHaveCount(0)
   await expect(page.getByLabel('Terminó (AAAA-MM)')).toHaveValue('2019-12')
   await expect(page.getByLabel('Desde (AAAA-MM)')).toHaveValue('2018-01')
+  // Courses and languages used to be read and thrown away.
+  await expect(page.getByLabel('Curso o certificación')).toHaveValue('Excel avanzado')
+  await expect(page.getByLabel('Idioma', { exact: true })).toHaveValue('Portugués')
   expect((await library(page))?.cvs).toHaveLength(1)
 })

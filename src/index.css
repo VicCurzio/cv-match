@@ -14,6 +14,8 @@
   --color-muted: #f2f2f6;
   --color-muted-foreground: #62626e;
   --color-border: #e3e3ea;
+  /* The edge of something to type in or press: 3:1 against its background. */
+  --color-control: #85858f;
   --color-primary: #1f4e79;
   --color-primary-foreground: #ffffff;
   --color-destructive: #b42318;
@@ -27,14 +29,19 @@
   --radius-card: 12px;
 }
 
+/*
+ * Plain variables, not a second `@theme`: Tailwind lifts `@theme` out of the
+ * media query, and the dark palette was then the only one anybody ever saw.
+ */
 @media (prefers-color-scheme: dark) {
-  @theme {
+  :root {
     --color-background: #121216;
     --color-foreground: #f3f3f6;
     --color-card: #1a1a20;
     --color-muted: #23232b;
     --color-muted-foreground: #a1a1ad;
     --color-border: #2e2e38;
+    --color-control: #72727f;
     --color-primary: #6aa5dc;
     --color-primary-foreground: #10131a;
     --color-destructive: #f97066;
@@ -43,6 +50,10 @@
     --color-severity-warning: #fdb022;
     --color-severity-suggestion: #84caff;
   }
+}
+
+html {
+  color-scheme: light dark;
 }
 
 html,

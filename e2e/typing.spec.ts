@@ -26,7 +26,7 @@ test('a half-typed date says it is not saved yet, and the last good one stays', 
 
   const since = page.getByLabel('Desde (AAAA-MM)')
   await since.fill('2024-1')
-  await expect(page.getByText('Todavía no se guarda: usá el formato 2021-03.')).toBeVisible()
+  await expect(page.getByText('Todavía no se guarda: usá el formato 03/2021 o 2021-03.')).toBeVisible()
   await expect(since).toHaveAttribute('aria-invalid', 'true')
 
   await since.fill('2024-10')

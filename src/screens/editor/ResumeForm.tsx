@@ -1,7 +1,8 @@
-import { Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { ZodType } from 'zod'
 import type { MarketProfile } from '@/domain/market/marketProfile'
+import { MoveButtons } from './MoveButtons'
 import { PhotoDialog } from './PhotoDialog'
 import {
   LANGUAGE_ABILITIES,
@@ -20,6 +21,7 @@ import { Button } from '@/shared/ui/Button'
 import { Section, Notice } from '@/shared/ui/Card'
 import { SelectField, TextAreaField, TextField } from '@/shared/ui/Field'
 import { copy } from '@/shared/config/copy'
+import { moved, toYearMonth } from '@/shared/utils/text'
 import { ABILITY_LABEL, languageLevel } from '@/templates/shared/format'
 
 /** The restrictable fields that are text inputs. The photo has its own control. */
@@ -88,7 +90,7 @@ function DateField({
   }
 
   const accepts = (text: string) => (text === '' ? allowEmpty : schema.safeParse(text).success)
-  const invalid = !accepts(draft.trim())
+  const invalid = !accepts(toYearMonth(draft))
 
   return (
     <TextField
@@ -99,14 +101,27 @@ function DateField({
       value={draft}
       onChange={(e) => {
         const text = e.target.value
+        const date = toYearMonth(text)
         setDraft(text)
-        if (accepts(text.trim())) {
-          setCommitted(text.trim())
-          onCommit(text.trim())
+        if (accepts(date)) {
+          setCommitted(date)
+          onCommit(date)
         }
+      }}
+      onBlur={() => {
+        // "03/2021" was taken as it was typed; leaving the field shows what was stored.
+        if (!invalid) setDraft(toYearMonth(draft))
       }}
     />
   )
+}
+
+/** The lists a person can reorder and take entries out of. */
+type ListKey = 'experience' | 'education' | 'courses' | 'languages'
+
+interface Undo {
+  name: string
+  restore: () => void
 }
 
 interface Props {
@@ -119,6 +134,14 @@ interface Props {
 
 export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }: Props) {
   const [framing, setFraming] = useState<File | null>(null)
+  const [undo, setUndo] = useState<Undo | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  const form = useRef<HTMLDivElement>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
+  // The button that was pressed is gone with its entry; the way back takes its focus.
+  useEffect(() => {
+    if (undo) undoButton.current?.focus({ preventScroll: true })
+  }, [undo])
   const photoForbidden = profile.fields.photo === 'forbidden'
   const photoDisabled = photoForbidden || atsMode
 
@@ -154,29 +177,57 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
       languages: current.languages.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     }))
 
-  const removeExperience = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      experience: current.experience.filter((_, i) => i !== index),
-    }))
+  /*
+   * Removing an entry can be undone instead of asking first: it is saved half a
+   * second later, and a confirmation on every "Quitar" gets clicked through.
+   */
+  function remove<K extends ListKey>(list: K, index: number, name: string) {
+    const item = resume[list][index]
+    if (!item) return
+    onChange((current) => ({ ...current, [list]: current[list].filter((entry) => entry.id !== item.id) }))
+    setUndo({
+      name,
+      restore: () =>
+        onChange((current) => ({
+          ...current,
+          [list]: [...current[list].slice(0, index), item, ...current[list].slice(index)],
+        })),
+    })
+  }
 
-  const removeEducation = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      education: current.education.filter((_, i) => i !== index),
-    }))
+  function closeUndo() {
+    setUndo(null)
+    form.current?.focus({ preventScroll: true })
+  }
 
-  const removeCourse = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      courses: current.courses.filter((_, i) => i !== index),
-    }))
+  function move<K extends ListKey>(list: K, index: number, by: -1 | 1, name: string) {
+    onChange((current) => ({ ...current, [list]: moved<Resume[K][number]>(current[list], index, by) }))
+    setAnnouncement(copy.editor.movedTo(name, index + by + 1, resume[list].length))
+  }
 
-  const removeLanguage = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      languages: current.languages.filter((_, i) => i !== index),
-    }))
+  /** Move and remove, the same in every list. */
+  const actions = (list: ListKey, index: number, written: string, fallback: string) => {
+    const name = written.trim() || fallback
+    return (
+      <div className="flex items-center gap-1">
+        <MoveButtons
+          name={name}
+          index={index}
+          count={resume[list].length}
+          onMove={(by) => move(list, index, by, name)}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={copy.editor.removeLabel(name)}
+          onClick={() => remove(list, index, name)}
+        >
+          <Trash2 />
+          {copy.editor.remove}
+        </Button>
+      </div>
+    )
+  }
 
   // The chosen file goes to the framing dialog; only its result is stored.
   function handlePhoto(file: File | undefined) {
@@ -195,7 +246,32 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
   const personalDataLoaded = PERSONAL_DATA_FIELDS.some((field) => Boolean(resume.personal[field]))
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={form} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <div role="status" className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md">
+        {undo ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-control bg-card px-3 py-2 text-sm shadow-lg">
+            <span className="min-w-0 truncate">{copy.editor.removed(undo.name)}</span>
+            <span className="flex shrink-0 items-center gap-1">
+              <Button
+                ref={undoButton}
+                size="sm"
+                onClick={() => {
+                  undo.restore()
+                  closeUndo()
+                }}
+              >
+                {copy.editor.undo}
+              </Button>
+              <Button size="icon" variant="ghost" aria-label={copy.editor.close} onClick={closeUndo}>
+                <X />
+              </Button>
+            </span>
+          </div>
+        ) : null}
+      </div>
       {framing ? (
         <PhotoDialog
           file={framing}
@@ -276,8 +352,8 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             <label
               className={
                 photoDisabled
-                  ? 'inline-flex h-9 cursor-not-allowed items-center rounded-lg border border-border px-3 text-sm opacity-50'
-                  : 'inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-sm hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background'
+                  ? 'inline-flex h-9 cursor-not-allowed items-center rounded-lg border border-control px-3 text-sm opacity-50'
+                  : 'inline-flex h-9 cursor-pointer items-center rounded-lg border border-control bg-card px-3 text-sm hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background'
               }
             >
               <input
@@ -351,6 +427,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
 
       <Section
         title={copy.editor.experience}
+        description={copy.editor.orderHint}
         action={
           <Button
             size="sm"
@@ -358,15 +435,16 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
               onChange((current) => ({
                 ...current,
                 experience: [
-                  ...current.experience,
                   {
                     id: newId('exp'),
                     role: '',
                     company: '',
-                    startDate: '2024-01',
+                    startDate: '',
                     endDate: null,
                     bullets: [''],
                   },
+                  // A new job is almost always the latest one, and the latest goes first.
+                  ...current.experience,
                 ],
               }))
             }
@@ -391,17 +469,18 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
               />
               <DateField
                 label="Desde (AAAA-MM)"
-                placeholder="2021-03"
-                example="2021-03"
+                placeholder="03/2021"
+                example="03/2021 o 2021-03"
                 value={item.startDate}
                 schema={yearMonth}
-                allowEmpty={false}
+                hint={item.startDate ? undefined : copy.editor.startMissing}
+                allowEmpty
                 onCommit={(date) => patchExperience(index, { startDate: date })}
               />
               <DateField
                 label="Hasta (AAAA-MM)"
                 placeholder="Vacío = actualidad"
-                example="2023-11, o vacío si seguís ahí"
+                example="11/2023 o 2023-11, o vacío si seguís ahí"
                 value={item.endDate ?? ''}
                 schema={yearMonth}
                 allowEmpty
@@ -417,10 +496,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             />
 
             <div>
-              <Button variant="ghost" size="sm" onClick={() => removeExperience(index)}>
-                <Trash2 />
-                {copy.editor.remove}
-              </Button>
+              {actions('experience', index, item.role || item.company, copy.editor.unnamed.job)}
             </div>
           </div>
         ))}
@@ -460,8 +536,8 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             />
             <DateField
               label="Terminó (AAAA-MM)"
-              placeholder="2019-12"
-              example="2019-12"
+              placeholder="12/2019"
+              example="12/2019 o 2019-12"
               value={item.endDate ?? ''}
               schema={yearMonth}
               allowEmpty
@@ -476,10 +552,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
               <option value="yes">En curso</option>
             </SelectField>
             <div className="sm:col-span-2">
-              <Button variant="ghost" size="sm" onClick={() => removeEducation(index)}>
-                <Trash2 />
-                {copy.editor.remove}
-              </Button>
+              {actions('education', index, item.title, copy.editor.unnamed.study)}
             </div>
           </div>
         ))}
@@ -543,10 +616,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
               <option value="yes">En curso</option>
             </SelectField>
             <div className="sm:col-span-2">
-              <Button variant="ghost" size="sm" onClick={() => removeCourse(index)}>
-                <Trash2 />
-                {copy.editor.remove}
-              </Button>
+              {actions('courses', index, item.title, copy.editor.unnamed.course)}
             </div>
           </div>
         ))}
@@ -600,14 +670,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
                 value={item.level}
                 onChange={(e) => patchLanguage(index, { level: e.target.value })}
               />
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`${copy.editor.remove} ${item.name}`}
-                onClick={() => removeLanguage(index)}
-              >
-                <Trash2 />
-              </Button>
+              {actions('languages', index, item.name, copy.editor.unnamed.language)}
             </div>
 
             <fieldset className="flex flex-col gap-2">

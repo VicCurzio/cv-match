@@ -1,10 +1,10 @@
-import { ArrowRight, Building2, Download, Globe2, Mail, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowRight, Building2, Download, FileUp, Globe2, Mail, Trash2, Upload } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { MARKET_PROFILES, type MarketId } from '@/domain/market/marketProfile'
-import type { Settings } from '@/domain/resume/storage'
+import { parseCopy, type Settings, type StoredCv } from '@/domain/resume/storage'
 import type { CvSummary } from '@/domain/resume/useResume'
 import { RecoveryNotice } from '@/screens/recovery/RecoveryNotice'
-import { Card } from '@/shared/ui/Card'
+import { Card, Notice } from '@/shared/ui/Card'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Button } from '@/shared/ui/Button'
 import { copy } from '@/shared/config/copy'
@@ -23,6 +23,10 @@ interface Props {
   /** The resumes with something in them. Empty on a first visit. */
   cvs: CvSummary[]
   onStart: (settings: Pick<Settings, 'market' | 'atsMode' | 'template'>) => void
+  /** Starts a resume from a PDF or Word file, with the answers as they stand. */
+  onImport: (settings: Pick<Settings, 'market' | 'atsMode' | 'template'>) => void
+  /** Adds what a `.json` copy holds. */
+  onLoadCopy: (cvs: StoredCv[]) => void
   onOpen: (cv: CvSummary) => void
   /** Downloads one resume as a `.json` copy. */
   onBackup: (cv: CvSummary) => void
@@ -68,10 +72,19 @@ function Choice({
   )
 }
 
-export function StartScreen({ cvs, onStart, onOpen, onBackup, onDelete, unreadable, onDismissUnreadable }: Props) {
+export function StartScreen({ cvs, onStart, onImport, onLoadCopy, onOpen, onBackup, onDelete, unreadable, onDismissUnreadable }: Props) {
   const [market, setMarket] = useState<MarketId>('AR')
   const [atsMode, setAtsMode] = useState<boolean | null>(null)
   const [deleting, setDeleting] = useState<CvSummary | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
+  const copyInput = useRef<HTMLInputElement>(null)
+
+  async function loadCopy(file: File | undefined) {
+    if (!file) return
+    const result = parseCopy(await file.text())
+    if (result.ok) onLoadCopy(result.cvs)
+    else setCopyError(result.message)
+  }
 
   const answers = {
     market,
@@ -135,6 +148,31 @@ export function StartScreen({ cvs, onStart, onOpen, onBackup, onDelete, unreadab
           <p className="text-sm text-muted-foreground">{copy.start.newInstead}</p>
         </section>
       ) : null}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-medium">{copy.start.haveOne}</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => onImport(answers)}>
+            <FileUp />
+            {copy.start.importFile}
+          </Button>
+          <Button onClick={() => copyInput.current?.click()}>
+            <Upload />
+            {copy.editor.importJson}
+          </Button>
+          <input
+            ref={copyInput}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              void loadCopy(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+        </div>
+        {copyError ? <Notice tone="warning" live>{copyError}</Notice> : null}
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium">{copy.start.marketQuestion}</h2>
@@ -219,8 +257,10 @@ export function StartScreen({ cvs, onStart, onOpen, onBackup, onDelete, unreadab
 
       <Card className="p-4">
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Todo pasa en tu navegador. El CV no se sube a ningún servidor, no hay cuenta que crear y
-          nadie más lo ve.
+          {copy.start.privacy}
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {copy.start.keepACopy}
         </p>
       </Card>
     </main>

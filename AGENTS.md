@@ -62,6 +62,10 @@ La aplicación y las plantillas del CV son **dos sistemas visuales separados y n
 
 La plantilla Harvard tiene restricciones que **no son decorativas**: una columna, sin iconos, sin tablas de maquetado, sin color, encabezados de sección con los nombres estándar. Cada una existe porque un lector automático no procesa lo contrario. No las "mejores".
 
+**Las plantillas no llevan `letterSpacing` ni `textAlign: 'justify'`.** Separan las letras, y un lector automático toma los huecos por espacios. `readPdf().spacedOut` lo mide y `buildPdf.test.ts` lo exige vacío.
+
+**La paleta oscura son variables comunes, no un segundo `@theme`**: Tailwind saca `@theme` de la media query y el tema claro desaparece.
+
 ## Qué está deliberadamente afuera
 
 No lo agregues sin que te lo pidan:

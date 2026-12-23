@@ -280,6 +280,15 @@ export function exportCv(cv: StoredCv): StoredLibrary {
   return { schemaVersion: LIBRARY_VERSION, activeCvId: cv.id, cvs: [cv] }
 }
 
+/**
+ * Asks the browser not to evict what is saved when it runs short of space. It
+ * may say no, and it may ask the person, so it is called from a click and
+ * nothing waits for the answer.
+ */
+export function keepStorage(): void {
+  void navigator.storage?.persist?.().catch(() => undefined)
+}
+
 export type SaveResult =
   | { ok: true }
   | { ok: false; reason: 'quota' | 'unavailable'; message: string }

@@ -22,6 +22,8 @@ jobs:
       # The flows a person goes through, in a real browser, against the production
       # build: routes and Back, versions, the preview under the CSP, two tabs.
       - run: npm run test:e2e
+      # The build the tests just used: its addresses, and how much it weighs.
+      - run: npm run check:build
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
