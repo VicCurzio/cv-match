@@ -4,7 +4,7 @@ import { extractText } from '@/domain/ingest/extractText'
 import { mapToResume, type ImportDraft } from '@/domain/ingest/mapToResume'
 import { parseEducation } from '@/domain/ingest/parseEducation'
 import { parseExperience } from '@/domain/ingest/parseExperience'
-import type { Resume } from '@/domain/resume/resumeSchema'
+import { resumeSchema, type Resume } from '@/domain/resume/resumeSchema'
 import { newId } from '@/domain/resume/useResume'
 import { Button } from '@/shared/ui/Button'
 import { Notice } from '@/shared/ui/Card'
@@ -58,7 +58,7 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
     const experience = picks.experience ? parseExperience(draft.experienceText) : []
     const education = picks.education ? parseEducation(draft.educationText) : []
 
-    onApply({
+    const next: Resume = {
       ...current,
       personal: {
         ...current.personal,
@@ -79,7 +79,17 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
           ? education.map((item) => ({ ...item, id: newId('edu') }))
           : current.education,
       skills: picks.skills && draft.skills.length > 0 ? draft.skills : current.skills,
-    })
+    }
+
+    /*
+     * The last check before saving. What does not validate here would not be
+     * read back either, and it would take every other saved resume with it.
+     */
+    if (!resumeSchema.safeParse(next).success) {
+      setStage({ name: 'failed', message: copy.import.invalid })
+      return
+    }
+    onApply(next)
     onClose()
   }
 

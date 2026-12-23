@@ -107,3 +107,17 @@ describe('the separator the extractor writes does not end up in the text', () =>
     expect(entry?.institution).toBe('Instituto San José')
   })
 })
+
+describe('years written without spaces', () => {
+  it.each([
+    ['Bachiller en Economía 2015-2019', '2019-12'],
+    ['Bachiller en Economía 2015/2019', '2019-12'],
+    ['Bachiller en Economía 2018/19', '2019-12'],
+    ['Bachiller en Economía 25/2019', '2019-12'],
+    ['Bachiller en Economía 03/2019', '2019-03'],
+  ])('reads %s', (line, endDate) => {
+    expect(parseEducation([line, 'Colegio Nacional'].join('\n'))).toEqual([
+      { title: 'Bachiller en Economía', institution: 'Colegio Nacional', endDate, inProgress: false },
+    ])
+  })
+})

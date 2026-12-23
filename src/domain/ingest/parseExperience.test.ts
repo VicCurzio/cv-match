@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { resumeSchema, emptyResume } from '@/domain/resume/resumeSchema'
 import { dateRangeOf, parseExperience, parseMonth } from './parseExperience'
 
 describe('parseMonth accepts the ways people write dates', () => {
@@ -169,5 +170,27 @@ describe('a date range is found even when a word sits right before it', () => {
 
   it('reads "setiembre", which is how half the country spells it', () => {
     expect(parseMonth('setiembre 2019')).toBe('2019-09')
+  })
+})
+
+describe('no date it returns has an impossible month', () => {
+  it('rejects a month outside 01-12', () => {
+    expect(parseMonth('2015-20')).toBeNull()
+    expect(parseMonth('15/2020')).toBeNull()
+    expect(parseMonth('00/2020')).toBeNull()
+  })
+
+  it.each([
+    ['2015-2019', '2015-01', '2019-01'],
+    ['2018/19 - 2020/21', '2018-01', '2021-01'],
+    ['15/2020 - 03/2021', '2020-01', '2021-03'],
+    ['2018-03 - 2020-11', '2018-03', '2020-11'],
+  ])('reads %s and the job can be saved', (dates, start, end) => {
+    const jobs = parseExperience(['Cajera - Coto', dates, '- Atendí la caja'].join('\n'))
+
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]).toMatchObject({ role: 'Cajera', startDate: start, endDate: end })
+    const experience = jobs.map((job) => ({ ...job, id: 'exp-1' }))
+    expect(resumeSchema.safeParse({ ...emptyResume(), experience }).success).toBe(true)
   })
 })

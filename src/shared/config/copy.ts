@@ -204,6 +204,8 @@ export const copy = {
     another: 'Probar con otro archivo',
     tryAnother: 'Elegir otro archivo',
     byHand: 'Cargar a mano',
+    invalid:
+      'Leímos algo de este archivo que no se puede guardar, así que no cambiamos nada de tu CV. Probá con otro archivo o cargá los datos a mano.',
   },
 
   translation: {

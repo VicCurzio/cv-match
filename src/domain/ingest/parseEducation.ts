@@ -1,4 +1,4 @@
-import { NAMED_MONTH_YEAR, parseMonth } from './parseExperience'
+import { NAMED_MONTH_YEAR, NUMERIC_MONTH_YEAR, parseMonth, yearOf } from './parseExperience'
 
 /**
  * Best-effort split of the education block into entries.
@@ -34,7 +34,7 @@ const YEAR_G = /\b(?:19|20)\d{2}\b/g
  * "Bachiller en".
  */
 const MONTH_YEAR_G = new RegExp(
-  String.raw`(?:${NAMED_MONTH_YEAR}|\d{1,2}[-/](?:19|20)\d{2}|(?:19|20)\d{2}[-/]\d{1,2})`,
+  String.raw`(?:${NAMED_MONTH_YEAR}|${NUMERIC_MONTH_YEAR})`,
   'gi',
 )
 
@@ -66,6 +66,9 @@ export function endDateOf(line: string): string | undefined {
   if (monthly) {
     const parsed = parseMonth(monthly)
     if (parsed) return parsed
+    // `2018/19`: no month in it, but the year it ended is there.
+    const ended = yearOf(monthly, 'end')
+    if (ended) return `${ended}-12`
   }
 
   const year = line.match(YEAR_G)?.at(-1)

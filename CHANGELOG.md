@@ -5,6 +5,11 @@ Versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [No publicado]
 
+### Corregido: importar un CV podía dejar ilegibles todos los guardados
+
+- Un estudio escrito `2015-2019`, sin espacios, o un año lectivo `2018/19` se guardaba con un mes imposible. Al recargar, la app no podía leer nada de lo guardado y arrancaba en blanco. Ahora esas fechas se leen bien, y el importador revisa el resultado antes de aplicarlo.
+- Lo que ya había quedado ilegible por esto se vuelve a abrir solo, y el archivo de rescate se puede cargar como copia. El mes perdido no se inventa: un estudio queda sin fecha de fin y un puesto conserva el año.
+
 ### Agregado: la carta de presentación en inglés (probada de punta a punta)
 
 - Con el CV en English, la carta sale en inglés: la apertura se arma con el CV traducido ("I am writing to apply for the ... position at ..."), con saludo "Dear Hiring Team,", fecha en formato estadounidense, cierre y "Sincerely,". El párrafo del medio lo sigue escribiendo la persona, ahora en inglés.

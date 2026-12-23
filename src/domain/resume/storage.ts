@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { emptyResume, resumeSchema } from './resumeSchema'
+import { emptyResume, resumeSchema, yearMonth } from './resumeSchema'
 import { defaultSettings, settingsSchema } from './settings'
 import { translationSchema } from './translation'
 import { versionSchema } from './versions'
@@ -199,6 +199,36 @@ export const FIRST_CV_ID = 'cv-1'
  * every older version and fails if a step is removed.
  */
 export function upgradeLibrary(json: unknown): StoredLibrary | null {
+  // Repaired only when it cannot be read as it is: a good document is never touched.
+  return readLibrary(json) ?? readLibrary(repairDates(json))
+}
+
+/**
+ * Undoes the damage of an importer bug: it read `2015-2019` as `2015-20` and
+ * saved that, and one impossible month made the whole library unreadable.
+ *
+ * What was lost cannot be guessed, so a study drops its end date -- it is
+ * optional -- and a job, which needs its dates, keeps the year.
+ */
+function repairDates(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(repairDates)
+  if (typeof value !== 'object' || value === null) return value
+
+  const isJob = 'bullets' in value
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, field]): [string, unknown][] => {
+      const isBroken =
+        (key === 'startDate' || key === 'endDate') &&
+        typeof field === 'string' &&
+        /^\d{4}-\d{2}$/.test(field) &&
+        !yearMonth.safeParse(field).success
+      if (!isBroken) return [[key, repairDates(field)]]
+      return isJob ? [[key, `${field.slice(0, 4)}-01`]] : []
+    }),
+  )
+}
+
+function readLibrary(json: unknown): StoredLibrary | null {
   const current = librarySchema.safeParse(json)
   if (current.success) return current.data
 
@@ -315,7 +345,10 @@ export function loadLibrary(): LoadResult {
   }
 
   const library = upgradeLibrary(parsed)
-  return library ? { status: 'ok', library } : unreadable(raw)
+  if (!library) return unreadable(raw)
+  // Set aside by a version that could not read it, and readable now: nothing left to rescue.
+  if (readBackup() === raw) clearBackup()
+  return { status: 'ok', library }
 }
 
 /**
@@ -387,7 +420,8 @@ export function parseCopy(text: string): ImportResult {
       : { ok: false, message: 'La copia no tiene ningún CV con datos.' }
   }
 
-  const asResume = resumeSchema.safeParse(json)
+  const bare = resumeSchema.safeParse(json)
+  const asResume = bare.success ? bare : resumeSchema.safeParse(repairDates(json))
   if (asResume.success) {
     return { ok: true, cvs: [{ ...freshCv(FIRST_CV_ID, defaultSettings()), resumes: { es: asResume.data } }] }
   }
