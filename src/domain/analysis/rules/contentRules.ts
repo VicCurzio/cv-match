@@ -1,5 +1,6 @@
 import type { Finding, Rule } from '@/domain/analysis/findingModel'
 import type { ExperienceItem } from '@/domain/resume/resumeSchema'
+import { mapTexts, unprintable } from '@/shared/utils/printable'
 import { countWords, startsWithActionVerb, hasNumber } from '@/shared/utils/text'
 
 /**
@@ -11,7 +12,8 @@ import { countWords, startsWithActionVerb, hasNumber } from '@/shared/utils/text
  * the entry the way the resume does.
  */
 function label(item: ExperienceItem): string {
-  return item.company.trim() ? `${item.role} en ${item.company}` : item.role
+  const role = item.role.trim() || 'Puesto sin nombre'
+  return item.company.trim() ? `${role} en ${item.company}` : role
 }
 
 const SUMMARY_MAX_WORDS = 60
@@ -111,7 +113,7 @@ export const bulletsStartWithVerb: Rule = (resume, ctx) => {
 export const experienceHasNumbers: Rule = (resume) => {
   const findings: Finding[] = []
   for (const item of resume.experience) {
-    if (item.bullets.length === 0) {
+    if (!item.bullets.some((bullet) => bullet.trim())) {
       findings.push({
         id: 'experience/no-bullets',
         severity: 'warning',
@@ -135,6 +137,38 @@ export const experienceHasNumbers: Rule = (resume) => {
     }
   }
   return findings
+}
+
+export const experienceHasDates: Rule = (resume) =>
+  resume.experience
+    .filter((item) => !item.startDate)
+    .map((item) => ({
+      id: 'experience/no-start-date',
+      severity: 'error',
+      section: 'experience',
+      itemId: item.id,
+      problem: `A "${label(item)}" le falta la fecha de inicio.`,
+      action: 'Completá "Desde" con mes y año: 03/2021. Sin fechas no se entiende cuánta experiencia tenés.',
+    }))
+
+/** Emoji and other alphabets have no glyph in the PDF fonts: they would vanish from the page. */
+export const everythingPrints: Rule = (resume) => {
+  const { photo: _photo, ...personal } = resume.personal
+  const lost = new Set<string>()
+  mapTexts({ ...resume, personal }, (text) => {
+    for (const char of unprintable(text)) lost.add(char)
+    return text
+  })
+  if (lost.size === 0) return []
+  return [
+    {
+      id: 'layout/unprintable',
+      severity: 'error',
+      section: 'layout',
+      problem: `El PDF no puede mostrar estos caracteres y salen en blanco: ${[...lost].slice(0, 8).join(' ')}`,
+      action: 'Sacalos o reemplazalos por palabras. Los emojis y otros alfabetos no entran en el CV.',
+    },
+  ]
 }
 
 export const bulletLength: Rule = (resume) => {
@@ -206,8 +240,10 @@ export const contentRules: Rule[] = [
   experienceExists,
   bulletsStartWithVerb,
   experienceHasNumbers,
+  experienceHasDates,
   bulletLength,
   enoughSkills,
   educationExists,
   languagesExist,
+  everythingPrints,
 ]

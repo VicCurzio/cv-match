@@ -7,8 +7,9 @@ import type {
 import { useId } from 'react'
 import { cn } from '@/shared/utils/cn'
 
+// 16 px on a phone: below that, iOS zooms the page in on every field it focuses.
 const control =
-  'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 disabled:opacity-50'
+  'w-full rounded-lg border border-control bg-card px-3 py-2 text-base sm:text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-50'
 
 /** Every input gets a real label. A placeholder is not a label. */
 function Wrapper({

@@ -95,7 +95,7 @@ export function LetterDialog({
           <h2 className="text-base font-semibold">{copy.letter.title}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{copy.letter.subtitle}</p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Cerrar" onClick={onClose}>
+        <Button variant="ghost" size="icon" aria-label={copy.editor.close} onClick={onClose}>
           <X />
         </Button>
       </div>
@@ -105,21 +105,21 @@ export function LetterDialog({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
-            label="Puesto al que te postulás"
+            label={copy.fields.letterRole}
             placeholder={locale === 'en' ? 'Administrative Assistant' : 'Auxiliar administrativa'}
             value={role}
             onChange={(e) => update({ role: e.target.value })}
           />
           <TextField
-            label="Empresa"
-            placeholder="Banco Credicoop"
+            label={copy.fields.company}
+            placeholder={copy.fields.letterCompanyPlaceholder}
             value={company}
             onChange={(e) => update({ company: e.target.value })}
           />
         </div>
 
         <TextField
-          label="A quién va dirigida (opcional)"
+          label={copy.fields.letterRecipient}
           hint={copy.letter.recipientHint(draftLetter(resume, { role: '', company: '' }, locale).recipient)}
           placeholder={draftLetter(resume, { role: '', company: '' }, locale).recipient}
           value={recipient}
@@ -132,7 +132,7 @@ export function LetterDialog({
         </div>
 
         <TextAreaField
-          label="El párrafo que escribís vos"
+          label={copy.fields.letterOwn}
           hint={copy.letter.bodyHint}
           className="min-h-36"
           value={body}

@@ -13,7 +13,7 @@ import { ImportDialog } from '@/screens/import/ImportDialog'
 import { LetterDialog } from '@/screens/letter/LetterDialog'
 import { RecoveryNotice } from '@/screens/recovery/RecoveryNotice'
 import { ReviewPanel } from '@/screens/review/ReviewPanel'
-import { isRecord, paths, previewPageFrom } from '@/screens/routes'
+import { isRecord, opensImport, paths, previewPageFrom } from '@/screens/routes'
 import { Button } from '@/shared/ui/Button'
 import { Notice } from '@/shared/ui/Card'
 import { copy } from '@/shared/config/copy'
@@ -45,7 +45,12 @@ export function EditorScreen({ state }: { state: ResumeState }) {
   const message = notice?.path === location.pathname ? notice.text : null
   const setMessage = (text: string | null) =>
     setNotice(text === null ? null : { text, path: location.pathname })
-  const [importing, setImporting] = useState(false)
+  const [importing, setImporting] = useState(() => opensImport(location.state))
+  // The request is spent once closed: a reload must not open the dialog again.
+  const closeImport = () => {
+    setImporting(false)
+    if (opensImport(location.state)) navigate(location.pathname, { replace: true })
+  }
   const [writingLetter, setWritingLetter] = useState(false)
   const [creatingVersion, setCreatingVersion] = useState(false)
   const [deletingVersion, setDeletingVersion] = useState(false)
@@ -138,7 +143,7 @@ export function EditorScreen({ state }: { state: ResumeState }) {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 py-8">
+    <main className="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="flex items-center gap-3 text-xs font-medium tracking-widest text-primary uppercase">
@@ -170,7 +175,7 @@ export function EditorScreen({ state }: { state: ResumeState }) {
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <select
             aria-label={copy.start.marketQuestion}
-            className="h-9 min-w-0 max-w-full rounded-lg border border-border bg-card px-3 text-sm"
+            className="h-9 min-w-0 max-w-full rounded-lg border border-control bg-card px-3 text-base sm:text-sm"
             value={settings.market}
             onChange={(e) => changeMarket(e.target.value as MarketId)}
           >
@@ -182,23 +187,23 @@ export function EditorScreen({ state }: { state: ResumeState }) {
           </select>
 
           <select
-            aria-label="Plantilla"
-            className="h-9 min-w-0 max-w-full rounded-lg border border-border bg-card px-3 text-sm disabled:opacity-50"
+            aria-label={copy.editor.template}
+            className="h-9 min-w-0 max-w-full rounded-lg border border-control bg-card px-3 text-base sm:text-sm disabled:opacity-50"
             value={settings.template}
             disabled={settings.atsMode}
             onChange={(e) => setSettings({ template: e.target.value as 'harvard' | 'modern' })}
           >
-            <option value="modern">Moderna (la lee una persona)</option>
-            <option value="harvard">Harvard (pasa filtros automáticos)</option>
+            <option value="modern">{copy.editor.templateModern}</option>
+            <option value="harvard">{copy.editor.templateHarvard}</option>
           </select>
 
-          <label className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm">
+          <label className="flex h-9 items-center gap-2 rounded-lg border border-control bg-card px-3 text-sm">
             <input
               type="checkbox"
               checked={settings.atsMode}
               onChange={(e) => toggleAts(e.target.checked)}
             />
-            Filtro automático
+            {copy.editor.atsMode}
           </label>
         </div>
       </header>
@@ -206,7 +211,7 @@ export function EditorScreen({ state }: { state: ResumeState }) {
       <div className="flex flex-wrap items-center gap-2">
         <select
           aria-label={copy.versions.selectorLabel}
-          className="h-9 min-w-0 max-w-full rounded-lg border border-border bg-card px-3 text-sm"
+          className="h-9 min-w-0 max-w-full rounded-lg border border-control bg-card px-3 text-base sm:text-sm"
           value={activeVersion?.id ?? ''}
           onChange={(e) => {
             navigate(e.target.value ? paths.version(e.target.value) : paths.editor)
@@ -233,7 +238,7 @@ export function EditorScreen({ state }: { state: ResumeState }) {
           // English is a layer over the base; versions stay in Spanish (ADR 0008).
           <select
             aria-label={copy.translation.languageLabel}
-            className="h-9 min-w-0 max-w-full rounded-lg border border-border bg-card px-3 text-sm"
+            className="h-9 min-w-0 max-w-full rounded-lg border border-control bg-card px-3 text-base sm:text-sm"
             value={locale}
             onChange={(e) => {
               state.setLocale(e.target.value === 'en' ? 'en' : 'es')
@@ -253,19 +258,27 @@ export function EditorScreen({ state }: { state: ResumeState }) {
       */}
       {unreadable ? <RecoveryNotice unreadable={unreadable} onDismiss={dismissUnreadable} /> : null}
 
-      {state.changedElsewhere ? (
-        <Notice tone="warning" live>
-          {copy.otherTab.changed}
-          <span className="mt-2 flex">
-            <Button size="sm" onClick={() => window.location.reload()}>
-              {copy.otherTab.reload}
-            </Button>
-          </span>
-        </Notice>
-      ) : null}
+      {/*
+        Always in the page, with the notices inside: a screen reader announces
+        what appears in a region it already knew about, and a hidden one does not
+        count -- so empty, it only gives back the gap it takes. Sticky, because "this is
+        not being saved" matters most to someone halfway down the form.
+      */}
+      <div role="status" className="sticky top-2 z-30 flex flex-col gap-2 rounded-lg bg-background empty:-mb-6">
+        {state.changedElsewhere ? (
+          <Notice tone="warning">
+            {copy.otherTab.changed}
+            <span className="mt-2 flex">
+              <Button size="sm" onClick={() => window.location.reload()}>
+                {copy.otherTab.reload}
+              </Button>
+            </span>
+          </Notice>
+        ) : null}
 
-      {saveError ? <Notice tone="warning" live>{saveError}</Notice> : null}
-      {message ? <Notice live>{message}</Notice> : null}
+        {saveError ? <Notice tone="warning">{saveError}</Notice> : null}
+      </div>
+      <div role="status" className="empty:-mb-6">{message ? <Notice>{message}</Notice> : null}</div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(420px,42%)]">
         <div className="flex flex-col gap-4">
@@ -291,6 +304,8 @@ export function EditorScreen({ state }: { state: ResumeState }) {
             />
           ) : (
             <ResumeForm
+              // Another resume is another form: an "Deshacer" must not reach into it.
+              key={state.openCvId}
               resume={base}
               profile={profile}
               atsMode={settings.atsMode}
@@ -300,8 +315,12 @@ export function EditorScreen({ state }: { state: ResumeState }) {
           )}
         </div>
 
-        <div className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
-          <div className="flex flex-wrap gap-2">
+        {/*
+          On a phone this column dissolves into the grid, so downloading and
+          importing sit above the form instead of six screens below it.
+        */}
+        <div className="contents lg:sticky lg:top-6 lg:flex lg:flex-col lg:gap-4 lg:self-start">
+          <div className="order-first flex flex-wrap gap-2 lg:order-none">
             <Button
               variant="primary"
               // Not while a new render is on its way: right after switching
@@ -445,9 +464,9 @@ export function EditorScreen({ state }: { state: ResumeState }) {
             replaceAll(next)
             setMessage('Importamos lo que pudimos leer. Revisá el formulario y corregí lo que haga falta.')
           }}
-          onClose={() => setImporting(false)}
+          onClose={closeImport}
         />
       ) : null}
-    </div>
+    </main>
   )
 }

@@ -332,3 +332,55 @@ describe('whether another tab wrote something different', () => {
     expect(differsFrom(library, JSON.stringify({ hola: 'mundo' }))).toBe(true)
   })
 })
+
+describe('a library an old import left with an impossible month', () => {
+  const [study] = cleanAr.education
+  const [job] = cleanAr.experience
+  const broken = {
+    ...cleanAr,
+    education: [{ ...study, endDate: '2015-20' }],
+    experience: [{ ...job, startDate: '2018-19' }],
+  }
+  const healthy = { ...freshCv('cv-b', settings), resumes: { es: cleanAr } }
+  const library = {
+    schemaVersion: LIBRARY_VERSION,
+    activeCvId: 'cv-a',
+    cvs: [{ ...freshCv('cv-a', settings), resumes: { es: broken } }, healthy],
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  // The control: without the repair, this is what the schema alone does with it.
+  it('is rejected by the current schema', () => {
+    expect(librarySchema.safeParse(library).success).toBe(false)
+  })
+
+  it('opens again, with every resume, and drops its set-aside copy', () => {
+    const raw = JSON.stringify(library)
+    const { api, store } = fakeStorage({ 'cv-match:document': raw, 'cv-match:unreadable': raw })
+    vi.stubGlobal('localStorage', api)
+
+    const result = loadLibrary()
+    if (result.status !== 'ok') throw new Error('should be readable')
+    const [repaired, other] = result.library.cvs
+    expect(repaired?.resumes.es.education[0]).toEqual({
+      id: study?.id, title: study?.title, institution: study?.institution, inProgress: false,
+    })
+    expect(repaired?.resumes.es.experience[0]).toEqual({ ...job, startDate: '2018-01' })
+    expect(other).toEqual(healthy)
+    expect(store.has('cv-match:unreadable')).toBe(false)
+  })
+
+  it('keeps a set-aside copy that is a different document', () => {
+    const { api, store } = fakeStorage({ 'cv-match:document': JSON.stringify(library), 'cv-match:unreadable': 'otro' })
+    vi.stubGlobal('localStorage', api)
+    loadLibrary()
+    expect(store.get('cv-match:unreadable')).toBe('otro')
+  })
+
+  it('the rescue file loads as a copy, and so does a bare resume', () => {
+    const rescue = parseCopy(JSON.stringify(library))
+    expect(rescue.ok && rescue.cvs).toHaveLength(2)
+    expect(parseCopy(JSON.stringify(broken)).ok).toBe(true)
+  })
+})

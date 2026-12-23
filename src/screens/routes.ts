@@ -80,3 +80,10 @@ export function previewPageFrom(state: unknown): number | null {
   const page = state.previewPage
   return typeof page === 'number' && Number.isInteger(page) && page >= 1 ? page : null
 }
+
+/** History state that opens the import dialog on arrival: "Importar mi CV" on the start screen. */
+export const OPEN_IMPORT = { openImport: true } as const
+
+export function opensImport(state: unknown): boolean {
+  return isRecord(state) && state.openImport === true
+}

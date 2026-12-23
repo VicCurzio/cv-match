@@ -1,7 +1,8 @@
-import { Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { ZodType } from 'zod'
 import type { MarketProfile } from '@/domain/market/marketProfile'
+import { MoveButtons } from './MoveButtons'
 import { PhotoDialog } from './PhotoDialog'
 import {
   LANGUAGE_ABILITIES,
@@ -20,6 +21,7 @@ import { Button } from '@/shared/ui/Button'
 import { Section, Notice } from '@/shared/ui/Card'
 import { SelectField, TextAreaField, TextField } from '@/shared/ui/Field'
 import { copy } from '@/shared/config/copy'
+import { moved, toYearMonth } from '@/shared/utils/text'
 import { ABILITY_LABEL, languageLevel } from '@/templates/shared/format'
 
 /** The restrictable fields that are text inputs. The photo has its own control. */
@@ -88,7 +90,7 @@ function DateField({
   }
 
   const accepts = (text: string) => (text === '' ? allowEmpty : schema.safeParse(text).success)
-  const invalid = !accepts(draft.trim())
+  const invalid = !accepts(toYearMonth(draft))
 
   return (
     <TextField
@@ -99,14 +101,27 @@ function DateField({
       value={draft}
       onChange={(e) => {
         const text = e.target.value
+        const date = toYearMonth(text)
         setDraft(text)
-        if (accepts(text.trim())) {
-          setCommitted(text.trim())
-          onCommit(text.trim())
+        if (accepts(date)) {
+          setCommitted(date)
+          onCommit(date)
         }
+      }}
+      onBlur={() => {
+        // "03/2021" was taken as it was typed; leaving the field shows what was stored.
+        if (!invalid) setDraft(toYearMonth(draft))
       }}
     />
   )
+}
+
+/** The lists a person can reorder and take entries out of. */
+type ListKey = 'experience' | 'education' | 'courses' | 'languages'
+
+interface Undo {
+  name: string
+  restore: () => void
 }
 
 interface Props {
@@ -119,6 +134,14 @@ interface Props {
 
 export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }: Props) {
   const [framing, setFraming] = useState<File | null>(null)
+  const [undo, setUndo] = useState<Undo | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  const form = useRef<HTMLDivElement>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
+  // The button that was pressed is gone with its entry; the way back takes its focus.
+  useEffect(() => {
+    if (undo) undoButton.current?.focus({ preventScroll: true })
+  }, [undo])
   const photoForbidden = profile.fields.photo === 'forbidden'
   const photoDisabled = photoForbidden || atsMode
 
@@ -154,29 +177,57 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
       languages: current.languages.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     }))
 
-  const removeExperience = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      experience: current.experience.filter((_, i) => i !== index),
-    }))
+  /*
+   * Removing an entry can be undone instead of asking first: it is saved half a
+   * second later, and a confirmation on every "Quitar" gets clicked through.
+   */
+  function remove<K extends ListKey>(list: K, index: number, name: string) {
+    const item = resume[list][index]
+    if (!item) return
+    onChange((current) => ({ ...current, [list]: current[list].filter((entry) => entry.id !== item.id) }))
+    setUndo({
+      name,
+      restore: () =>
+        onChange((current) => ({
+          ...current,
+          [list]: [...current[list].slice(0, index), item, ...current[list].slice(index)],
+        })),
+    })
+  }
 
-  const removeEducation = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      education: current.education.filter((_, i) => i !== index),
-    }))
+  function closeUndo() {
+    setUndo(null)
+    form.current?.focus({ preventScroll: true })
+  }
 
-  const removeCourse = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      courses: current.courses.filter((_, i) => i !== index),
-    }))
+  function move<K extends ListKey>(list: K, index: number, by: -1 | 1, name: string) {
+    onChange((current) => ({ ...current, [list]: moved<Resume[K][number]>(current[list], index, by) }))
+    setAnnouncement(copy.editor.movedTo(name, index + by + 1, resume[list].length))
+  }
 
-  const removeLanguage = (index: number) =>
-    onChange((current) => ({
-      ...current,
-      languages: current.languages.filter((_, i) => i !== index),
-    }))
+  /** Move and remove, the same in every list. */
+  const actions = (list: ListKey, index: number, written: string, fallback: string) => {
+    const name = written.trim() || fallback
+    return (
+      <div className="flex items-center gap-1">
+        <MoveButtons
+          name={name}
+          index={index}
+          count={resume[list].length}
+          onMove={(by) => move(list, index, by, name)}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={copy.editor.removeLabel(name)}
+          onClick={() => remove(list, index, name)}
+        >
+          <Trash2 />
+          {copy.editor.remove}
+        </Button>
+      </div>
+    )
+  }
 
   // The chosen file goes to the framing dialog; only its result is stored.
   function handlePhoto(file: File | undefined) {
@@ -195,7 +246,32 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
   const personalDataLoaded = PERSONAL_DATA_FIELDS.some((field) => Boolean(resume.personal[field]))
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={form} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <div role="status" className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md">
+        {undo ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-control bg-card px-3 py-2 text-sm shadow-lg">
+            <span className="min-w-0 truncate">{copy.editor.removed(undo.name)}</span>
+            <span className="flex shrink-0 items-center gap-1">
+              <Button
+                ref={undoButton}
+                size="sm"
+                onClick={() => {
+                  undo.restore()
+                  closeUndo()
+                }}
+              >
+                {copy.editor.undo}
+              </Button>
+              <Button size="icon" variant="ghost" aria-label={copy.editor.close} onClick={closeUndo}>
+                <X />
+              </Button>
+            </span>
+          </div>
+        ) : null}
+      </div>
       {framing ? (
         <PhotoDialog
           file={framing}
@@ -208,34 +284,34 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
       <Section title={copy.editor.personal}>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
-            label="Nombre y apellido"
+            label={copy.fields.fullName}
             value={resume.personal.fullName}
             onChange={(e) => patchPersonal({ fullName: e.target.value })}
           />
           <TextField
-            label="Título"
-            hint="En qué trabajás, en tres o cuatro palabras."
+            label={copy.fields.title}
+            hint={copy.fields.headlineHint}
             value={resume.personal.headline}
             onChange={(e) => patchPersonal({ headline: e.target.value })}
           />
           <TextField
-            label="Correo electrónico"
+            label={copy.fields.email}
             type="email"
             value={resume.personal.email}
             onChange={(e) => patchPersonal({ email: e.target.value })}
           />
           <TextField
-            label="Teléfono"
+            label={copy.fields.phone}
             value={resume.personal.phone}
             onChange={(e) => patchPersonal({ phone: e.target.value })}
           />
           <TextField
-            label="Ciudad"
+            label={copy.fields.city}
             value={resume.personal.city}
             onChange={(e) => patchPersonal({ city: e.target.value })}
           />
           <TextField
-            label={profile.id === 'AR' ? 'Provincia' : 'País'}
+            label={profile.id === 'AR' ? copy.fields.province : copy.fields.country}
             value={
               (profile.id === 'AR' ? resume.personal.province : resume.personal.country) ?? ''
             }
@@ -246,12 +322,12 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             }
           />
           <TextField
-            label="LinkedIn"
+            label={copy.fields.linkedin}
             value={resume.personal.linkedin ?? ''}
             onChange={(e) => patchPersonal({ linkedin: e.target.value })}
           />
           <TextField
-            label="Sitio o portfolio"
+            label={copy.fields.website}
             value={resume.personal.website ?? ''}
             onChange={(e) => patchPersonal({ website: e.target.value })}
           />
@@ -263,7 +339,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             {resume.personal.photo ? (
               <img
                 src={resume.personal.photo}
-                alt="Tu foto de perfil"
+                alt={copy.fields.photoAlt}
                 className="size-14 rounded-full object-cover"
               />
             ) : null}
@@ -276,8 +352,8 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             <label
               className={
                 photoDisabled
-                  ? 'inline-flex h-9 cursor-not-allowed items-center rounded-lg border border-border px-3 text-sm opacity-50'
-                  : 'inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-sm hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background'
+                  ? 'inline-flex h-9 cursor-not-allowed items-center rounded-lg border border-control px-3 text-sm opacity-50'
+                  : 'inline-flex h-9 cursor-pointer items-center rounded-lg border border-control bg-card px-3 text-sm hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background'
               }
             >
               <input
@@ -343,7 +419,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
 
       <Section title={copy.editor.summary} description={copy.editor.summaryHint}>
         <TextAreaField
-          label="Perfil"
+          label={copy.fields.summary}
           value={resume.summary}
           onChange={(e) => onChange((current) => ({ ...current, summary: e.target.value }))}
         />
@@ -351,6 +427,7 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
 
       <Section
         title={copy.editor.experience}
+        description={copy.editor.orderHint}
         action={
           <Button
             size="sm"
@@ -358,15 +435,16 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
               onChange((current) => ({
                 ...current,
                 experience: [
-                  ...current.experience,
                   {
                     id: newId('exp'),
                     role: '',
                     company: '',
-                    startDate: '2024-01',
+                    startDate: '',
                     endDate: null,
                     bullets: [''],
                   },
+                  // A new job is almost always the latest one, and the latest goes first.
+                  ...current.experience,
                 ],
               }))
             }
@@ -380,28 +458,29 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
           <div key={item.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField
-                label="Puesto"
+                label={copy.fields.role}
                 value={item.role}
                 onChange={(e) => patchExperience(index, { role: e.target.value })}
               />
               <TextField
-                label="Empresa"
+                label={copy.fields.company}
                 value={item.company}
                 onChange={(e) => patchExperience(index, { company: e.target.value })}
               />
               <DateField
-                label="Desde (AAAA-MM)"
-                placeholder="2021-03"
-                example="2021-03"
+                label={copy.fields.since}
+                placeholder="03/2021"
+                example={copy.fields.sinceExample}
                 value={item.startDate}
                 schema={yearMonth}
-                allowEmpty={false}
+                hint={item.startDate ? undefined : copy.editor.startMissing}
+                allowEmpty
                 onCommit={(date) => patchExperience(index, { startDate: date })}
               />
               <DateField
-                label="Hasta (AAAA-MM)"
-                placeholder="Vacío = actualidad"
-                example="2023-11, o vacío si seguís ahí"
+                label={copy.fields.until}
+                placeholder={copy.fields.untilPlaceholder}
+                example={copy.fields.untilExample}
                 value={item.endDate ?? ''}
                 schema={yearMonth}
                 allowEmpty
@@ -410,17 +489,14 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             </div>
 
             <TextAreaField
-              label="Qué hiciste (una línea por punto)"
-              hint="Empezá con un verbo y sumá números: cuántos, cuánto tiempo, cuánto mejoraste."
+              label={copy.fields.bullets}
+              hint={copy.fields.bulletsHint}
               value={item.bullets.join('\n')}
               onChange={(e) => patchExperience(index, { bullets: e.target.value.split('\n') })}
             />
 
             <div>
-              <Button variant="ghost" size="sm" onClick={() => removeExperience(index)}>
-                <Trash2 />
-                {copy.editor.remove}
-              </Button>
+              {actions('experience', index, item.role || item.company, copy.editor.unnamed.job)}
             </div>
           </div>
         ))}
@@ -449,37 +525,34 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
         {resume.education.map((item, index) => (
           <div key={item.id} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
             <TextField
-              label="Título"
+              label={copy.fields.title}
               value={item.title}
               onChange={(e) => patchEducation(index, { title: e.target.value })}
             />
             <TextField
-              label="Institución"
+              label={copy.fields.institution}
               value={item.institution}
               onChange={(e) => patchEducation(index, { institution: e.target.value })}
             />
             <DateField
-              label="Terminó (AAAA-MM)"
-              placeholder="2019-12"
-              example="2019-12"
+              label={copy.fields.finished}
+              placeholder="12/2019"
+              example={copy.fields.finishedExample}
               value={item.endDate ?? ''}
               schema={yearMonth}
               allowEmpty
               onCommit={(date) => patchEducation(index, { endDate: date || undefined })}
             />
             <SelectField
-              label="Estado"
+              label={copy.fields.status}
               value={item.inProgress ? 'yes' : 'no'}
               onChange={(e) => patchEducation(index, { inProgress: e.target.value === 'yes' })}
             >
-              <option value="no">Terminado</option>
-              <option value="yes">En curso</option>
+              <option value="no">{copy.fields.done}</option>
+              <option value="yes">{copy.fields.inProgress}</option>
             </SelectField>
             <div className="sm:col-span-2">
-              <Button variant="ghost" size="sm" onClick={() => removeEducation(index)}>
-                <Trash2 />
-                {copy.editor.remove}
-              </Button>
+              {actions('education', index, item.title, copy.editor.unnamed.study)}
             </div>
           </div>
         ))}
@@ -509,44 +582,41 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
         {resume.courses.map((item, index) => (
           <div key={item.id} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
             <TextField
-              label="Curso o certificación"
+              label={copy.fields.course}
               value={item.title}
               onChange={(e) => patchCourse(index, { title: e.target.value })}
             />
             <TextField
-              label="Dónde lo hiciste"
+              label={copy.fields.courseInstitution}
               value={item.institution}
               onChange={(e) => patchCourse(index, { institution: e.target.value })}
             />
             <DateField
-              label="Terminó"
-              hint="El año solo alcanza: 2025. Si te acordás el mes, 2025-03."
+              label={copy.fields.courseFinished}
+              hint={copy.fields.courseFinishedHint}
               placeholder="2025"
-              example="2025 o 2025-03"
+              example={copy.fields.courseFinishedExample}
               value={item.endDate ?? ''}
               schema={yearOrMonth}
               allowEmpty
               onCommit={(date) => patchCourse(index, { endDate: date || undefined })}
             />
             <TextField
-              label="Detalle (opcional)"
-              hint="Horas, o número de certificado."
+              label={copy.fields.courseDetail}
+              hint={copy.fields.courseDetailHint}
               value={item.detail ?? ''}
               onChange={(e) => patchCourse(index, { detail: e.target.value || undefined })}
             />
             <SelectField
-              label="Estado"
+              label={copy.fields.status}
               value={item.inProgress ? 'yes' : 'no'}
               onChange={(e) => patchCourse(index, { inProgress: e.target.value === 'yes' })}
             >
-              <option value="no">Terminado</option>
-              <option value="yes">En curso</option>
+              <option value="no">{copy.fields.done}</option>
+              <option value="yes">{copy.fields.inProgress}</option>
             </SelectField>
             <div className="sm:col-span-2">
-              <Button variant="ghost" size="sm" onClick={() => removeCourse(index)}>
-                <Trash2 />
-                {copy.editor.remove}
-              </Button>
+              {actions('courses', index, item.title, copy.editor.unnamed.course)}
             </div>
           </div>
         ))}
@@ -554,8 +624,8 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
 
       <Section title={copy.editor.skills}>
         <TextAreaField
-          label="Habilidades (una por línea)"
-          hint="Sumá herramientas y sistemas concretos, no solo cualidades personales."
+          label={copy.fields.skills}
+          hint={copy.fields.skillsHint}
           value={resume.skills.join('\n')}
           onChange={(e) =>
             onChange((current) => ({ ...current, skills: e.target.value.split('\n') }))
@@ -589,25 +659,18 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
           <div key={item.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <TextField
-                label="Idioma"
+                label={copy.fields.language}
                 value={item.name}
                 onChange={(e) => patchLanguage(index, { name: e.target.value })}
               />
               <TextField
-                label="Nivel"
-                placeholder="Nativo, B2, Intermedio"
+                label={copy.fields.level}
+                placeholder={copy.fields.levelPlaceholder}
                 list="language-levels"
                 value={item.level}
                 onChange={(e) => patchLanguage(index, { level: e.target.value })}
               />
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`${copy.editor.remove} ${item.name}`}
-                onClick={() => removeLanguage(index)}
-              >
-                <Trash2 />
-              </Button>
+              {actions('languages', index, item.name, copy.editor.unnamed.language)}
             </div>
 
             <fieldset className="flex flex-col gap-2">

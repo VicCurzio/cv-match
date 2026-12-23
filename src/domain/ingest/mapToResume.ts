@@ -1,3 +1,4 @@
+import { BULLET_MARK } from '@/shared/utils/printable'
 import { EMAIL_RE } from '@/shared/utils/text'
 
 /**
@@ -209,7 +210,7 @@ export function mapToResume(lines: string[]): ImportDraft {
 /** Skills come either one per line or separated by bullets, slashes or commas. */
 function splitSkills(lines: string[]): string[] {
   return lines
-    .flatMap((line) => line.split(/[•·|,/]|\s-\s/))
+    .flatMap((line) => line.replace(BULLET_MARK, '').split(/[•·|,/]|\s-\s/))
     .map((s) => s.trim())
     .filter((s) => s.length > 1)
 }

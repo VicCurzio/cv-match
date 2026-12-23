@@ -151,7 +151,7 @@ Se testea el núcleo, no la interfaz:
 - La carta en inglés: apertura con el trabajo actual o el último, sin inventar experiencia cuando no hay, saludo, fecha y despedida en inglés, y que cualquiera de los dos textos de guía bloquee la descarga.
 - Las direcciones y quién puede entrar al editor (`screens/routes.ts`), y el tamaño con que se dibuja cada hoja de la vista previa.
 
-Lo que solo existe en el sitio construido lo verifica `npm run check:build` en el deploy: el `404.html` y que ningún archivo del sitio se pida con ruta relativa.
+Lo que solo existe en el sitio construido lo verifica `npm run check:build` en el deploy: el `404.html`, que ningún archivo del sitio se pida con ruta relativa y que ni el inicio ni el editor pasen su tope de peso.
 
 ### De punta a punta
 
@@ -159,7 +159,7 @@ Lo que solo existe en el sitio construido lo verifica `npm run check:build` en e
 npm run test:e2e
 ```
 
-Playwright con Chromium, contra el **build de producción** servido por `vite preview`, no contra el servidor de desarrollo: la política de seguridad, la ruta base y la carga diferida del editor solo existen construidos, y cada una rompió algo en este proyecto que en desarrollo no se veía. Cubre lo que una persona hace: responder el inicio y moverse con Atrás y Adelante, crear, recargar y borrar versiones, la comparación con el aviso y las viñetas con números, la vista previa dibujada y su vista ampliada, dos pestañas sobre el mismo CV, varios CV a la vez (empezar otro, cambiar entre ellos, borrar con copia, cargar copias), la carta del CV base tras recargar, la traducción al inglés (con un traductor falso inyectado en el navegador: traducir, corregir a mano, recargar, detectar un español cambiado, un navegador sin traductor, una versión que sigue en español, y la carta en inglés guardada aparte de la española), fechas a medio escribir, un CV guardado con formato viejo o ilegible, y el ancho de un celular.
+Playwright con Chromium, contra el **build de producción** servido por `vite preview`, no contra el servidor de desarrollo: la política de seguridad, la ruta base y la carga diferida del editor solo existen construidos, y cada una rompió algo en este proyecto que en desarrollo no se veía. Cubre lo que una persona hace: responder el inicio y moverse con Atrás y Adelante, crear, recargar y borrar versiones, la comparación con el aviso y las viñetas con números, la vista previa dibujada y su vista ampliada, dos pestañas sobre el mismo CV, varios CV a la vez (empezar otro, cambiar entre ellos, borrar con copia, cargar copias), la carta del CV base tras recargar, la traducción al inglés (con un traductor falso inyectado en el navegador: traducir, corregir a mano, recargar, detectar un español cambiado, un navegador sin traductor, una versión que sigue en español, y la carta en inglés guardada aparte de la española), fechas a medio escribir, un CV guardado con formato viejo o ilegible, importar un PDF y recargar, reordenar con teclado, deshacer, cerrar justo después de escribir, el ancho de un celular y la accesibilidad de cada pantalla con axe.
 
 Los datos de prueba se escriben en `localStorage` antes del primer script de la página (`e2e/fixtures.ts`) y con la forma que guarda la app, sin usar su código: un documento armado con las mismas funciones que se están probando cambiaría junto con el bug.
 

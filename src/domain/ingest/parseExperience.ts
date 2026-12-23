@@ -1,3 +1,5 @@
+import { BULLET_MARK } from '@/shared/utils/printable'
+
 const MONTHS: Record<string, string> = {
   ene: '01', enero: '01', jan: '01', january: '01',
   feb: '02', febrero: '02', february: '02',
@@ -38,15 +40,36 @@ export interface ParsedExperience {
   bullets: string[]
 }
 
-/** `marzo 2021`, `mar 2021`, `03/2021`, `2021-03` -- all become `2021-03`. */
+/** `YYYY-MM`, or null when the month is not one: `2018/19` is a school year, not month 19. */
+function yearMonthOf(year = '', month = ''): string | null {
+  const number = Number(month)
+  return number >= 1 && number <= 12 ? `${year}-${month.padStart(2, '0')}` : null
+}
+
+/**
+ * The year of a date whose month cannot be read: `15/2020` is 2020, and
+ * `2018/19` starts in 2018 and ends in 2019.
+ */
+export function yearOf(raw: string, edge: 'start' | 'end'): string | null {
+  const span = /^(\d{2})(\d{2})[-/](\d{2})$/.exec(raw.trim())
+  if (span && edge === 'end' && Number(span[3]) > Number(span[2])) return `${span[1]}${span[3]}`
+  return /\d{4}/.exec(raw)?.[0] ?? null
+}
+
+/**
+ * `marzo 2021`, `mar 2021`, `03/2021`, `2021-03` -- all become `2021-03`.
+ *
+ * Never returns a month outside 01-12. The saved library is validated as a
+ * whole, so one impossible date made every resume in the browser unreadable.
+ */
 export function parseMonth(raw: string): string | null {
   const text = raw.trim().toLowerCase()
 
   const iso = /^(\d{4})[-/](\d{1,2})$/.exec(text)
-  if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, '0')}`
+  if (iso) return yearMonthOf(iso[1], iso[2])
 
   const numeric = /^(\d{1,2})[-/](\d{4})$/.exec(text)
-  if (numeric) return `${numeric[2]}-${String(numeric[1]).padStart(2, '0')}`
+  if (numeric) return yearMonthOf(numeric[2], numeric[1])
 
   const named = /^([a-záéíóú]+)\.?\s+(?:de\s+)?(\d{4})$/.exec(text)
   if (named) {
@@ -61,28 +84,63 @@ export function parseMonth(raw: string): string | null {
   return null
 }
 
-const DATE_PART = String.raw`(?:${NAMED_MONTH_YEAR}|\d{1,2}[-/]\d{4}|\d{4}[-/]\d{1,2}|\d{4})`
+/**
+ * `03/2021` or `2021-03`, never a piece of a longer number: without the guards
+ * `2015-2019` was read as `2015-20`, month twenty.
+ */
+export const NUMERIC_MONTH_YEAR = String.raw`(?<!\d)\d{1,2}[-/](?:19|20)\d{2}(?!\d)|(?<!\d)(?:19|20)\d{2}[-/]\d{1,2}(?!\d)`
+
+const DATE_PART = String.raw`(?:${NAMED_MONTH_YEAR}|${NUMERIC_MONTH_YEAR}|\d{4})`
 const RANGE_RE = new RegExp(
-  String.raw`(${DATE_PART})\s*(?:-|–|—|a|hasta|to)\s*(${DATE_PART}|actualidad|presente|actual|hoy|present|current)`,
+  String.raw`(${DATE_PART})\s*(?:-|–|—|al?|hasta|to)\s*(${DATE_PART}|actualidad|presente|actual|hoy|present|current)`,
   'i',
 )
+
+/** `Desde marzo 2023`: a job still going, written without its other end. */
+const SINCE_RE = new RegExp(String.raw`\b(?:desde|since)\s+(${DATE_PART})`, 'i')
+
+/** `15/03/2020` as `03/2020`. A resume never needs the day, and the patterns here do not know it. */
+export function withoutDays(text: string): string {
+  return text.replace(/(?<![\d/.-])\d{1,2}([/.-])(\d{1,2})\1((?:19|20)\d{2})(?!\d)/g, '$2/$3')
+}
+
+/** The line without its dates: what is left of it names the job. */
+function withoutRange(line: string): string {
+  return line
+    .replace(RANGE_RE, '')
+    .replace(SINCE_RE, '')
+    .replace(/\bdesde\s*$/i, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/^[\s|,;·]+|[\s|,;·-]+$/g, '')
+}
+
+/** A part of a range. An unreadable month costs the month, not the whole job. */
+function rangeEdge(raw: string, edge: 'start' | 'end'): string | null {
+  const year = yearOf(raw, edge)
+  return parseMonth(raw) ?? (year ? `${year}-01` : null)
+}
 
 /** True when the line is mostly a date range rather than prose. */
 export function dateRangeOf(line: string): { start: string; end: string | null } | null {
   const match = RANGE_RE.exec(line)
-  if (!match) return null
+  if (!match) {
+    const since = SINCE_RE.exec(line)?.[1]
+    const start = since ? rangeEdge(since, 'start') : null
+    return start ? { start, end: null } : null
+  }
 
-  const start = parseMonth(match[1] ?? '')
+  const start = rangeEdge(match[1] ?? '', 'start')
   if (!start) return null
 
   const rawEnd = match[2] ?? ''
-  const end = PRESENT.test(rawEnd) ? null : parseMonth(rawEnd)
+  const end = PRESENT.test(rawEnd) ? null : rangeEdge(rawEnd, 'end')
   if (end === null && !PRESENT.test(rawEnd)) return null
 
   return { start, end }
 }
 
-const BULLET_RE = /^[-•·*–—]\s*/
+/** An extracted line: a dash with no space after it is still a bullet there. */
+const BULLET_RE = new RegExp(`${BULLET_MARK.source}|^[-*–—]`, 'u')
 
 /**
  * Best-effort split of an experience block into entries.
@@ -100,8 +158,24 @@ function splitRoleAndCompany(title: string): { role: string; company: string } {
   return { role: role.trim(), company: company.trim() }
 }
 
+/**
+ * The lines of the block that no job took: whatever comes before the first
+ * date, or all of it when there is no date to anchor on. Handed back so the
+ * person can place them -- they used to disappear.
+ */
+export function unplacedExperience(text: string): string[] {
+  const lines = withoutDays(text).split('\n').map((l) => l.trim()).filter(Boolean)
+  const first = lines.findIndex((line) => dateRangeOf(line))
+  if (first === -1) return lines
+  const title = parseExperience(text)[0]
+  return lines.slice(0, first).filter((line) => {
+    const { role, company } = splitRoleAndCompany(line)
+    return !(title && role === title.role && (!company || company === title.company))
+  })
+}
+
 export function parseExperience(text: string): ParsedExperience[] {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = withoutDays(text).split('\n').map((l) => l.trim()).filter(Boolean)
 
   // Anchor on the date ranges: they are the only unambiguous marker in a resume.
   const anchors = lines
@@ -125,7 +199,7 @@ export function parseExperience(text: string): ParsedExperience[] {
     // The middle dot is in the strip set because the extractor writes one
     // wherever a wide gap separated two runs of the same row -- which is exactly
     // what sits between a job title and the dates drawn at the far margin.
-    const inline = anchor.line.replace(RANGE_RE, '').replace(/[\s|,;·-]+$/, '').trim()
+    const inline = withoutRange(anchor.line)
     if (inline) return inline
 
     const above = lines[anchor.index - 1]

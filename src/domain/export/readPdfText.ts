@@ -36,6 +36,12 @@ export interface PdfContents {
    * and the person sends a resume with half their jobs invisible.
    */
   offPage: string[]
+  /**
+   * Runs whose letters are pushed apart. On paper it is a style; to a program
+   * the gaps are spaces, and "EXPERIENCIA LABORAL" was read back as
+   * "EX P ER I ENCIA L AB ORAL" -- the one heading a filter looks for.
+   */
+  spacedOut: string[]
   /** True when a raster image is embedded (the photo). */
   hasImage: boolean
   fonts: string[]
@@ -54,6 +60,7 @@ export interface TextRun {
   text: string
   /** Baseline height in PDF units, measured from the bottom edge of the paper. */
   y: number
+  spacedOut: boolean
 }
 
 /**
@@ -73,6 +80,15 @@ function decodeHex(block: string): string {
     out += String.fromCharCode(Number.parseInt(hex.slice(i, i + 2), 16))
   }
   return out
+}
+
+/** Kerning moves a few pairs, mostly together. Spacing moves nearly all of them apart. */
+const SPACING = -20
+
+function isSpacedOut(block: string, text: string): boolean {
+  if (text.trim().length < 4) return false
+  const gaps = (block.match(/>\s*-?[\d.]+\s*</g) ?? []).map((gap) => Number(gap.replace(/[<>\s]/g, '')))
+  return gaps.filter((gap) => gap <= SPACING).length > text.length / 2
 }
 
 /**
@@ -120,7 +136,7 @@ function runsIn(content: string): TextRun[] {
     const block = match[8]
     if (!block) continue
     const text = decodeHex(block)
-    if (text.trim()) runs.push({ text, y: ctm.ty + textOffset * ctm.sy })
+    if (text.trim()) runs.push({ text, y: ctm.ty + textOffset * ctm.sy, spacedOut: isSpacedOut(block, text) })
   }
 
   return runs
@@ -184,6 +200,7 @@ export async function readPdf(buffer: Uint8Array): Promise<PdfContents> {
   const pages: string[][] = []
   const topOfPage: number[] = []
   const offPage: string[] = []
+  const spacedOut: string[] = []
   for (const body of streamBodies(buffer, latin)) {
     // 0x78 is the zlib header; anything else here is the embedded JPEG.
     if (body[0] !== 0x78) continue
@@ -205,6 +222,7 @@ export async function readPdf(buffer: Uint8Array): Promise<PdfContents> {
     const runs = runsIn(content)
     pages.push(runs.map((run) => run.text))
     topOfPage.push(runs.length > 0 ? Math.max(...runs.map((run) => run.y)) : 0)
+    spacedOut.push(...runs.filter((run) => run.spacedOut).map((run) => run.text))
     // A baseline below zero, or above the top edge, is off the sheet entirely.
     offPage.push(...runs.filter((run) => run.y < 0 || run.y > pageHeight).map((run) => run.text))
   }
@@ -221,6 +239,7 @@ export async function readPdf(buffer: Uint8Array): Promise<PdfContents> {
     lines,
     text: lines.join(' '),
     offPage,
+    spacedOut,
     hasImage: latin.includes('DCTDecode'),
     fonts: [...new Set(fonts)],
   }

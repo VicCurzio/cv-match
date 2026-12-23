@@ -1,4 +1,4 @@
-import { NAMED_MONTH_YEAR, parseMonth } from './parseExperience'
+import { NAMED_MONTH_YEAR, NUMERIC_MONTH_YEAR, parseMonth, withoutDays, yearOf } from './parseExperience'
 
 /**
  * Best-effort split of the education block into entries.
@@ -34,7 +34,7 @@ const YEAR_G = /\b(?:19|20)\d{2}\b/g
  * "Bachiller en".
  */
 const MONTH_YEAR_G = new RegExp(
-  String.raw`(?:${NAMED_MONTH_YEAR}|\d{1,2}[-/](?:19|20)\d{2}|(?:19|20)\d{2}[-/]\d{1,2})`,
+  String.raw`(?:${NAMED_MONTH_YEAR}|${NUMERIC_MONTH_YEAR})`,
   'gi',
 )
 
@@ -66,6 +66,9 @@ export function endDateOf(line: string): string | undefined {
   if (monthly) {
     const parsed = parseMonth(monthly)
     if (parsed) return parsed
+    // `2018/19`: no month in it, but the year it ended is there.
+    const ended = yearOf(monthly, 'end')
+    if (ended) return `${ended}-12`
   }
 
   const year = line.match(YEAR_G)?.at(-1)
@@ -115,7 +118,7 @@ function entryFrom(parts: string[], dateLine: string | null): ParsedEducation | 
 }
 
 export function parseEducation(text: string): ParsedEducation[] {
-  const lines = text
+  const lines = withoutDays(text)
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
@@ -167,4 +170,24 @@ export function parseEducation(text: string): ParsedEducation[] {
   }
 
   return entries
+}
+
+export interface ParsedCourse {
+  title: string
+  institution: string
+  /** The year alone: it is all a course needs, and usually all there is. */
+  endDate?: string
+  inProgress: boolean
+}
+
+/**
+ * Courses are written like studies, with one difference: a list of them with no
+ * dates is one course per line, not pairs of title and institution.
+ */
+export function parseCourses(text: string): ParsedCourse[] {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  const entries = lines.some(hasDate)
+    ? parseEducation(text)
+    : lines.map((line) => entryFrom([line], null)).filter((entry) => entry !== null)
+  return entries.map(({ endDate, ...entry }) => (endDate ? { ...entry, endDate: endDate.slice(0, 4) } : entry))
 }

@@ -4,8 +4,9 @@ import { AR_PROFILE } from '@/domain/market/marketProfile'
 import { cleanAr } from '@/test/fixtures'
 import { buildPdf } from '@/templates/buildPdf'
 import { mapToResume } from './mapToResume'
-import { parseEducation } from './parseEducation'
-import { parseExperience } from './parseExperience'
+import { parseCourses, parseEducation } from './parseEducation'
+import { parseExperience, unplacedExperience } from './parseExperience'
+import { parseLanguages } from './parseLanguages'
 
 /**
  * The whole importer, against the one resume whose correct answer is known:
@@ -65,6 +66,18 @@ describe('the importer can read a CV this app produced', () => {
   })
 
   it('leaves nothing unplaced', async () => {
-    expect((await reimport()).leftovers).toEqual([])
+    const draft = await reimport()
+    expect(draft.leftovers).toEqual([])
+    expect(unplacedExperience(draft.experienceText)).toEqual([])
+  })
+
+  it('recovers the courses and the languages', async () => {
+    const draft = await reimport()
+    expect(parseCourses(draft.coursesText).map((course) => course.title)).toEqual(
+      cleanAr.courses.map((course) => course.title),
+    )
+    expect(parseLanguages(draft.languagesText)).toEqual(
+      cleanAr.languages.map(({ name, level }) => ({ name, level })),
+    )
   })
 })

@@ -29,6 +29,8 @@ export function formatYearMonth(value: string | undefined | null, locale: Locale
 }
 
 export function formatRange(item: ExperienceItem, locale: Locale = 'es'): string {
+  // Without a start there is no period: "- actualidad" alone reads as a mistake.
+  if (!item.startDate) return formatYearMonth(item.endDate, locale)
   const start = formatYearMonth(item.startDate, locale)
   const end = item.endDate === null ? LABELS[locale].present : formatYearMonth(item.endDate, locale)
   return end ? `${start} - ${end}` : start
@@ -100,4 +102,33 @@ export function languageLevel(language: LanguageItem, locale: Locale = 'es'): st
   const labels = abilities.map((ability) => LABELS[locale].abilities[ability])
   const detail = qualified ? listOf(labels, locale) : ''
   return [level, detail].filter(Boolean).join(', ')
+}
+
+/** Past this a bullet is a paragraph, and holding it together costs more than breaking it. */
+const LONG_BULLET = 600
+
+/**
+ * A job's bullets, in the blocks a page break may fall between.
+ *
+ * The first block travels with the job title and the last one is never a line
+ * alone at the top of a page. The job as a whole is NOT one block: when it did
+ * not fit on a sheet, react-pdf printed its lines on top of each other.
+ */
+export function bulletBlocks(bullets: string[]): { lead: string[]; rest: string[][] } {
+  const written = bullets.filter((bullet) => bullet.trim())
+  const short = (group: string[]) => group.every((bullet) => bullet.length <= LONG_BULLET)
+  const size = short(written.slice(0, 2)) ? 2 : short(written.slice(0, 1)) ? 1 : 0
+  const lead = written.slice(0, size)
+  const others = written.slice(size)
+  const last = others.slice(-2)
+  const rest =
+    last.length === 2 && short(last)
+      ? [...others.slice(0, -2).map((bullet) => [bullet]), last]
+      : others.map((bullet) => [bullet])
+  return { lead, rest }
+}
+
+/** Whether a block has to stay in one piece: all of them, except one long bullet. */
+export function staysWhole(block: string[]): boolean {
+  return block.every((bullet) => bullet.length <= LONG_BULLET)
 }

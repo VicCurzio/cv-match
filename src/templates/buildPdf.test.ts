@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { draftLetter } from '@/domain/letter/letterModel'
 import { AR_PROFILE, INTL_PROFILE } from '@/domain/market/marketProfile'
-import { administrativeAr, longAr } from '@/test/fixtures'
+import type { Resume } from '@/domain/resume/resumeSchema'
+import { administrativeAr, cleanAr, longAr } from '@/test/fixtures'
+import { overlaps } from '@/test/overlaps'
 import { TINY_JPEG, readPdf } from '@/test/pdfText'
 import { buildLetterPdf, buildPdf } from './buildPdf'
 
@@ -475,5 +477,64 @@ describe('a qualified language level reaches the file', () => {
       const broken = pdf.lines.filter((line) => line.trim() !== '-' && /-$/.test(line.trim()))
       expect(broken).toEqual([])
     })
+  }
+})
+
+/**
+ * "EXPERIENCIA LABORAL" with its letters spread for looks was extracted by
+ * pdftotext as "EX P ER I ENCIA L AB ORAL". The text was in the file, and every
+ * test that joined the glyphs passed.
+ */
+describe('a program reads the words the page shows', () => {
+  it.each(['harvard', 'modern'] as const)('%s spreads the letters of no word', async (template) => {
+    expect((await render({ profile: AR_PROFILE, atsMode: false, template })).spacedOut).toEqual([])
+  })
+
+  it('writes symbols and pasted bullets as readable text', async () => {
+    const [job] = cleanAr.experience
+    if (!job) throw new Error('the fixture has a job')
+    const resume = {
+      ...cleanAr,
+      summary: 'Ventas → cobranzas. Gestio\u0301n de cuentas.',
+      experience: [{ ...job, bullets: ['● Atendí 40 clientes'] }],
+    }
+    const blob = await buildPdf(resume, { profile: AR_PROFILE, atsMode: true, template: 'harvard' })
+    const { text, lines } = await readPdf(new Uint8Array(await blob.arrayBuffer()))
+    expect(text).toContain('Ventas -> cobranzas. Gestión de cuentas.')
+    expect(lines).toContain('Atendí 40 clientes')
+  })
+})
+
+/**
+ * A block that cannot be split and does not fit is not cut: react-pdf squeezes
+ * it, and thirty bullets came out printed over each other on a single page.
+ */
+describe('nothing is printed on top of anything else', () => {
+  const [job] = cleanAr.experience
+  if (!job) throw new Error('the fixture has a job')
+  const LINE = 'Gestioné una cartera de cuentas corrientes con cierre mensual sin diferencias y seguimiento de cada cliente.'
+  const bullets = (count: number) => Array.from({ length: count }, (_, index) => `${index}. ${LINE}`)
+
+  const cases: [string, Resume][] = [
+    ['an ordinary resume', cleanAr],
+    ['twenty bullets in one job', { ...cleanAr, experience: [{ ...job, bullets: bullets(20) }, { ...job, id: 'b' }] }],
+    ['sixty bullets in one job', { ...cleanAr, experience: [{ ...job, bullets: bullets(60) }, { ...job, id: 'b' }] }],
+    ['a bullet longer than a page', { ...cleanAr, experience: [{ ...job, bullets: [LINE.repeat(80), LINE] }] }],
+    ['a profile longer than a page', { ...cleanAr, summary: `${LINE} `.repeat(80) }],
+    ['a hundred skills', { ...cleanAr, skills: Array.from({ length: 100 }, (_, index) => `Habilidad ${index}`) }],
+  ]
+
+  for (const template of ['harvard', 'modern'] as const) {
+    for (const [name, resume] of cases) {
+      it(`${name}, in ${template}`, async () => {
+        const blob = await buildPdf(resume, { profile: AR_PROFILE, atsMode: false, template })
+        const file = new Uint8Array(await blob.arrayBuffer())
+        expect(await overlaps(file)).toEqual([])
+        const pdf = await readPdf(file)
+        expect(pdf.offPage).toEqual([])
+        // A heading or a job title never closes a page: its first lines go with it.
+        for (const page of pdf.pages.slice(0, -1)) expect(page.at(-1)).not.toBe(job.company)
+      })
+    }
   }
 })

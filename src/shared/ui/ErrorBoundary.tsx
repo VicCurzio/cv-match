@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { copy } from '@/shared/config/copy'
 import { Button } from './Button'
 
 /**
@@ -56,19 +57,18 @@ export class ErrorBoundary extends Component<Props, State> {
 
     return (
       <main className="mx-auto flex min-h-full max-w-lg flex-col justify-center gap-4 px-6 py-16">
-        <h1 className="text-xl font-semibold">Se rompió algo</h1>
+        <h1 className="text-xl font-semibold">{copy.crash.title}</h1>
         <p className="text-sm text-muted-foreground">
-          La aplicación se cortó por un error nuestro, no por algo que hayas hecho mal. Tu CV sigue
-          guardado en este navegador.
+          {copy.crash.explanation}
         </p>
         <p className="text-sm text-muted-foreground">
-          Bajate una copia antes de recargar: es la forma segura de no perder nada.
+          {copy.crash.advice}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" onClick={() => this.rescue()}>
-            Bajar una copia de mi CV
+            {copy.crash.download}
           </Button>
-          <Button onClick={() => window.location.reload()}>Recargar</Button>
+          <Button onClick={() => window.location.reload()}>{copy.crash.reload}</Button>
         </div>
         <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs text-muted-foreground">
           {this.state.error.message}

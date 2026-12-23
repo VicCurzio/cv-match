@@ -5,6 +5,34 @@ Versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [No publicado]
 
+### Agregado
+
+- **Importar un CV o cargar una copia desde el inicio**, sin pasar antes por las preguntas.
+- **Subir y bajar** puestos, estudios, cursos e idiomas, también con teclado. Un puesto nuevo va primero.
+- **"Deshacer"** al quitar un puesto, estudio, curso o idioma.
+- El inicio avisa que borrar los datos del navegador borra el CV, y la app le pide al navegador que no los descarte por falta de espacio.
+- El panel marca un puesto sin fecha de inicio y los caracteres que el PDF no puede mostrar.
+- En CI: axe sobre todas las pantallas en los dos temas, los flujos en Firefox y en WebKit (Safari) además de Chromium, contraste del borde de los campos y un tope de peso para el inicio y el editor.
+
+### Corregido
+
+- **Un puesto largo salía con los renglones encimados** en el PDF, y un perfil muy largo se caía de la hoja. Ahora siguen en la página siguiente.
+- En la plantilla Harvard el título se imprimía pegado al nombre.
+- **Los títulos del PDF se leían cortados** ("EX P ER I ENCIA L AB ORAL"): las plantillas ya no separan letras ni justifican el texto.
+- Flechas, viñetas pegadas y acentos partidos salían como otra letra en el PDF.
+- **El importador descartaba cursos e idiomas**, y los puestos sin un rango de fechas. Ahora los trae, o los muestra como texto sin ubicar. También avisa si va a reemplazar datos.
+- Un puesto nuevo ya no nace con una fecha inventada, y las fechas aceptan 03/2021.
+- Lo escrito en el último medio segundo antes de cerrar se guarda.
+- **El tema claro no se aplicaba nunca**: todos veían el oscuro. Ahora sigue al sistema.
+- En el celular, descargar e importar están arriba del formulario, y tocar un campo ya no agranda la página en iOS.
+- El CV en inglés sin traducir imprimía los títulos en español.
+- Los avisos que aparecen se anuncian en un lector de pantalla, y el de "no se está guardando" queda a la vista al bajar.
+
+### Corregido: importar un CV podía dejar ilegibles todos los guardados
+
+- Un estudio escrito `2015-2019`, sin espacios, o un año lectivo `2018/19` se guardaba con un mes imposible. Al recargar, la app no podía leer nada de lo guardado y arrancaba en blanco. Ahora esas fechas se leen bien, y el importador revisa el resultado antes de aplicarlo.
+- Lo que ya había quedado ilegible por esto se vuelve a abrir solo, y el archivo de rescate se puede cargar como copia. El mes perdido no se inventa: un estudio queda sin fecha de fin y un puesto conserva el año.
+
 ### Agregado: la carta de presentación en inglés (probada de punta a punta)
 
 - Con el CV en English, la carta sale en inglés: la apertura se arma con el CV traducido ("I am writing to apply for the ... position at ..."), con saludo "Dear Hiring Team,", fecha en formato estadounidense, cierre y "Sincerely,". El párrafo del medio lo sigue escribiendo la persona, ahora en inglés.

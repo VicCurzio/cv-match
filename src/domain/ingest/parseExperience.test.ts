@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dateRangeOf, parseExperience, parseMonth } from './parseExperience'
+import { resumeSchema, emptyResume } from '@/domain/resume/resumeSchema'
+import { dateRangeOf, parseExperience, parseMonth, unplacedExperience } from './parseExperience'
 
 describe('parseMonth accepts the ways people write dates', () => {
   it('reads Spanish month names, long and short', () => {
@@ -169,5 +170,56 @@ describe('a date range is found even when a word sits right before it', () => {
 
   it('reads "setiembre", which is how half the country spells it', () => {
     expect(parseMonth('setiembre 2019')).toBe('2019-09')
+  })
+})
+
+describe('no date it returns has an impossible month', () => {
+  it('rejects a month outside 01-12', () => {
+    expect(parseMonth('2015-20')).toBeNull()
+    expect(parseMonth('15/2020')).toBeNull()
+    expect(parseMonth('00/2020')).toBeNull()
+  })
+
+  it.each([
+    ['2015-2019', '2015-01', '2019-01'],
+    ['2018/19 - 2020/21', '2018-01', '2021-01'],
+    ['15/2020 - 03/2021', '2020-01', '2021-03'],
+    ['2018-03 - 2020-11', '2018-03', '2020-11'],
+  ])('reads %s and the job can be saved', (dates, start, end) => {
+    const jobs = parseExperience(['Cajera - Coto', dates, '- Atendí la caja'].join('\n'))
+
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]).toMatchObject({ role: 'Cajera', startDate: start, endDate: end })
+    const experience = jobs.map((job) => ({ ...job, id: 'exp-1' }))
+    expect(resumeSchema.safeParse({ ...emptyResume(), experience }).success).toBe(true)
+  })
+})
+
+describe('dates written the ways people write them', () => {
+  it.each([
+    ['Desde 2023', '2023-01', null],
+    ['desde marzo 2020 hasta mayo 2021', '2020-03', '2021-05'],
+    ['03/2020 al 05/2022', '2020-03', '2022-05'],
+    ['15/03/2020 - 20/05/2022', '2020-03', '2022-05'],
+  ])('reads %s', (dates, startDate, endDate) => {
+    expect(parseExperience(['Cajera - Coto', dates, '● Atendí la caja'].join('\n'))).toEqual([
+      { role: 'Cajera', company: 'Coto', startDate, endDate, bullets: ['Atendí la caja'] },
+    ])
+  })
+
+  it('reads the dates in brackets after the title', () => {
+    expect(parseExperience('Cajera - Coto (2020 - 2022)')[0]).toMatchObject({ role: 'Cajera', company: 'Coto' })
+  })
+})
+
+describe('what no job took is handed back', () => {
+  it('returns the whole block when it has no dates', () => {
+    expect(unplacedExperience('Cajera - Coto\n- Atendí la caja')).toEqual(['Cajera - Coto', '- Atendí la caja'])
+  })
+
+  it('returns what comes before the first job, and not its title', () => {
+    expect(unplacedExperience('Quince años en comercio\nCajera - Coto\n2020 - 2022\n- Atendí')).toEqual([
+      'Quince años en comercio',
+    ])
   })
 })

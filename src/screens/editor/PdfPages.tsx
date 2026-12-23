@@ -175,7 +175,7 @@ export function PdfLightbox({
             {copy.editor.pageCount(doc.numPages)}
           </span>
         </h2>
-        <Button variant="ghost" size="icon" aria-label="Cerrar" onClick={onClose}>
+        <Button variant="ghost" size="icon" aria-label={copy.editor.close} onClick={onClose}>
           <X />
         </Button>
       </div>

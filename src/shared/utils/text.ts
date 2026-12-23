@@ -101,6 +101,20 @@ export function startsWithActionVerb(bullet: string): boolean {
   return true
 }
 
+/** `03/2021`, the way people write it here, as the `2021-03` that is stored. Anything else stays as it is. */
+export function toYearMonth(text: string): string {
+  const match = /^(\d{1,2})[/-](\d{4})$/.exec(text.trim())
+  return match ? `${match[2]}-${(match[1] ?? '').padStart(2, '0')}` : text.trim()
+}
+
+/** The list with one entry moved. Out of range leaves it as it was. */
+export function moved<T>(items: T[], index: number, by: -1 | 1): T[] {
+  const item = items[index]
+  if (item === undefined || index + by < 0 || index + by >= items.length) return items
+  const rest = items.filter((_, i) => i !== index)
+  return [...rest.slice(0, index + by), item, ...rest.slice(index + by)]
+}
+
 /** `YYYY-MM` to a count of months, for gap arithmetic. */
 export function monthIndex(yearMonth: string): number | null {
   const match = /^(\d{4})-(\d{2})$/.exec(yearMonth)

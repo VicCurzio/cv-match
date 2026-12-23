@@ -66,6 +66,7 @@ export interface ResumeState {
   baseLetter: BaseLetter | undefined
   /** Every resume with something in it, the open one included. */
   cvs: CvSummary[]
+  openCvId: string
   /** The open resume holds nothing yet: answering the start questions can reuse it. */
   openIsBlank: boolean
   /** Set when a save failed, so the UI can say so instead of losing data quietly. */
@@ -182,6 +183,25 @@ export function useResume(selectedVersionId?: string | null): ResumeState {
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
+  /** Saves now what the delay below is holding. `null` when nothing is waiting. */
+  const flush = useRef<(() => void) | null>(null)
+  /*
+   * Closing the tab, or switching apps on a phone, right after typing used to
+   * lose the last half second. `pagehide` alone is not enough: a phone can kill
+   * a page in the background without ever firing it.
+   */
+  useEffect(() => {
+    const saveNow = () => flush.current?.()
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') saveNow()
+    }
+    window.addEventListener('pagehide', saveNow)
+    document.addEventListener('visibilitychange', onHidden)
+    return () => {
+      window.removeEventListener('pagehide', saveNow)
+      document.removeEventListener('visibilitychange', onHidden)
+    }
+  }, [])
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // An id pointing at a deleted version selects the base rather than nothing.
@@ -236,16 +256,21 @@ export function useResume(selectedVersionId?: string | null): ResumeState {
   // a failure here is the one that loses work, so its result is surfaced.
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current)
+    flush.current = null
     // An older copy must not be saved over a newer one from another tab.
     if (changedElsewhere) return
-    timer.current = setTimeout(() => {
+    const save = () => {
+      flush.current = null
+      if (timer.current) clearTimeout(timer.current)
       const library = toLibrary()
       // A library holding only an untouched resume is not worth a write: it is
       // what a first look at the start screen would otherwise leave behind.
       const empty = library.cvs.every((cv) => isBlankCv(cv))
       const result: SaveResult = empty && stored.status !== 'ok' ? { ok: true } : saveLibrary(library)
       setSaveError(result.ok ? null : result.message)
-    }, SAVE_DELAY_MS)
+    }
+    flush.current = save
+    timer.current = setTimeout(save, SAVE_DELAY_MS)
 
     return () => {
       if (timer.current) clearTimeout(timer.current)
@@ -411,6 +436,7 @@ export function useResume(selectedVersionId?: string | null): ResumeState {
     baseLetterEn,
     setBaseLetterEn,
     cvs,
+    openCvId: openId,
     openIsBlank: isBlankCv(open),
     saveError,
     changedElsewhere,

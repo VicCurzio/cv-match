@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { looksUnprofessional, startsWithActionVerb, addedNumbers, numbersIn } from './text'
+import { moved, toYearMonth,  looksUnprofessional, startsWithActionVerb, addedNumbers, numbersIn } from './text'
 
 /**
  * These cases come from a real resume. The rule originally only matched a short
@@ -102,5 +102,21 @@ describe('numbers a rewrite adds', () => {
 
   it('treats 1.500 and 1500 as the same figure', () => {
     expect(addedNumbers('Gestioné 1.500 legajos', 'Llevé 1500 legajos')).toEqual([])
+  })
+})
+
+describe('dates and order', () => {
+  it('stores 03/2021 as 2021-03 and leaves the rest alone', () => {
+    expect(toYearMonth('03/2021')).toBe('2021-03')
+    expect(toYearMonth(' 3-2021 ')).toBe('2021-03')
+    expect(toYearMonth('2021-03')).toBe('2021-03')
+    expect(toYearMonth('2021-1')).toBe('2021-1')
+  })
+
+  it('moves one entry, and nothing past the ends', () => {
+    expect(moved(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c'])
+    expect(moved(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b'])
+    expect(moved(['a', 'b'], 0, -1)).toEqual(['a', 'b'])
+    expect(moved(['a', 'b'], 1, 1)).toEqual(['a', 'b'])
   })
 })

@@ -46,7 +46,8 @@ export async function extractText(file: File): Promise<ExtractResult> {
 
   const lines = text
     .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, ' ').trim())
+    // NFC: a PDF made on a Mac carries each accent as a separate character.
+    .map((line) => line.normalize('NFC').replace(/\s+/g, ' ').trim())
     .filter(Boolean)
 
   return { ok: true, text, lines }

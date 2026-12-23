@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ExperienceItem, Resume } from '@/domain/resume/resumeSchema'
 import {
@@ -14,6 +14,7 @@ import {
 import { Button } from '@/shared/ui/Button'
 import { Notice, Section } from '@/shared/ui/Card'
 import { TextAreaField, TextField } from '@/shared/ui/Field'
+import { MoveButtons } from './MoveButtons'
 import { copy } from '@/shared/config/copy'
 import { contactParts, formatRange, formatYearMonth, languageLevel } from '@/templates/shared/format'
 import { PostingMatch } from './PostingMatch'
@@ -127,24 +128,7 @@ export function VersionForm({ base, version, onChange, onEditBase }: Props) {
                     {skill}
                   </span>
                 </label>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={copy.versions.moveUp(skill)}
-                  disabled={index === 0}
-                  onClick={() => moveSkill(index, -1)}
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={copy.versions.moveDown(skill)}
-                  disabled={index === skills.length - 1}
-                  onClick={() => moveSkill(index, 1)}
-                >
-                  <ArrowDown />
-                </Button>
+                <MoveButtons name={skill} index={index} count={skills.length} onMove={(by) => moveSkill(index, by)} />
               </li>
             ))}
           </ul>

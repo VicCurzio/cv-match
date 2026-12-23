@@ -22,7 +22,16 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}/cv-match/`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // The other two engines, WebKit as an iPhone. Only where they are installed.
+    ...(process.env.CI
+      ? [
+          { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', use: { ...devices['iPhone 13'] } },
+        ]
+      : []),
+  ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/cv-match/`,

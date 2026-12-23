@@ -118,3 +118,19 @@ describe('the engine is actually switched on', () => {
     )
   })
 })
+
+describe('what would come out wrong on paper', () => {
+  it('asks for the start date of a job that has none', () => {
+    const [job] = cleanAr.experience
+    if (!job) throw new Error('the fixture has a job')
+    const resume = { ...cleanAr, experience: [{ ...job, startDate: '' }] }
+    expect(ids(runAnalysis(resume, arContext))).toContain('experience/no-start-date')
+    expect(ids(runAnalysis(cleanAr, arContext))).not.toContain('experience/no-start-date')
+  })
+
+  it('names the characters the PDF cannot draw', () => {
+    const found = runAnalysis({ ...cleanAr, summary: 'Ventas 😀' }, arContext).find((f) => f.id === 'layout/unprintable')
+    expect(found?.problem).toContain('😀')
+    expect(ids(runAnalysis(cleanAr, arContext))).not.toContain('layout/unprintable')
+  })
+})

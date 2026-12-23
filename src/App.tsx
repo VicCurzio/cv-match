@@ -1,10 +1,11 @@
 import { Suspense, lazy, useState } from 'react'
 import { Navigate, Route, Routes, useMatch, useNavigate } from 'react-router'
 import { downloadJson } from '@/domain/export/download'
-import { exportCv } from '@/domain/resume/storage'
+import { exportCv, keepStorage } from '@/domain/resume/storage'
+import type { Settings } from '@/domain/resume/settings'
 import { useResume } from '@/domain/resume/useResume'
 import { NotFoundScreen } from '@/screens/not-found/NotFoundScreen'
-import { VERSION_ROUTE, editorAccess, paths, resumePath } from '@/screens/routes'
+import { OPEN_IMPORT, VERSION_ROUTE, editorAccess, paths, resumePath } from '@/screens/routes'
 import { StartScreen } from '@/screens/start/StartScreen'
 import { copyFileName } from '@/templates/shared/format'
 
@@ -40,6 +41,16 @@ export default function App() {
   // before the first autosave lands.
   const [started, setStarted] = useState(false)
   const versionIds = state.versions.map((version) => version.id)
+
+  const start = (settings: Settings, historyState?: typeof OPEN_IMPORT) => {
+    keepStorage()
+    // An untouched resume is reused; otherwise a new one is added
+    // beside the others, which stay as they are.
+    if (state.openIsBlank) state.setBaseSettings(settings)
+    else state.createCv(settings)
+    setStarted(true)
+    navigate(paths.editor, historyState ? { state: historyState } : {})
+  }
 
   const editor = () => {
     const access = editorAccess({
@@ -85,12 +96,11 @@ export default function App() {
               if (saved) downloadJson(exportCv(saved), copyFileName(saved.resumes.es.personal.fullName))
             }}
             onDelete={(cv) => state.deleteCv(cv.id)}
-            onStart={(settings) => {
-              // An untouched resume is reused; otherwise a new one is added
-              // beside the others, which stay as they are.
-              if (state.openIsBlank) state.setBaseSettings(settings)
-              else state.createCv(settings)
-              setStarted(true)
+            onStart={(settings) => start(settings)}
+            onImport={(settings) => start(settings, OPEN_IMPORT)}
+            onLoadCopy={(cvs) => {
+              keepStorage()
+              state.addCvs(cvs)
               navigate(paths.editor)
             }}
             onOpen={(cv) => {
