@@ -2,14 +2,16 @@ import { FileUp, Loader2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { extractText } from '@/domain/ingest/extractText'
 import { mapToResume, type ImportDraft } from '@/domain/ingest/mapToResume'
-import { parseEducation } from '@/domain/ingest/parseEducation'
-import { parseExperience } from '@/domain/ingest/parseExperience'
+import { parseCourses, parseEducation } from '@/domain/ingest/parseEducation'
+import { parseExperience, unplacedExperience } from '@/domain/ingest/parseExperience'
+import { parseLanguages } from '@/domain/ingest/parseLanguages'
 import { resumeSchema, type Resume } from '@/domain/resume/resumeSchema'
 import { newId } from '@/domain/resume/useResume'
 import { Button } from '@/shared/ui/Button'
 import { Notice } from '@/shared/ui/Card'
 import { Dialog } from '@/shared/ui/Dialog'
 import { copy } from '@/shared/config/copy'
+import { formatRange, formatYearMonth } from '@/templates/shared/format'
 
 /**
  * Importing is guesswork over a format that carries no structure, so the result
@@ -30,7 +32,7 @@ interface Props {
 }
 
 /** Which parts of the draft the person wants to keep. */
-type Picks = Record<'identity' | 'contact' | 'summary' | 'experience' | 'education' | 'skills', boolean>
+type Picks = Record<'identity' | 'contact' | 'summary' | 'experience' | 'education' | 'courses' | 'skills' | 'languages', boolean>
 
 export function ImportDialog({ current, onApply, onClose }: Props) {
   const [stage, setStage] = useState<Stage>({ name: 'choose' })
@@ -40,7 +42,9 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
     summary: true,
     experience: true,
     education: true,
+    courses: true,
     skills: true,
+    languages: true,
   })
 
   async function handleFile(file: File | undefined) {
@@ -57,6 +61,8 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
   function apply(draft: ImportDraft) {
     const experience = picks.experience ? parseExperience(draft.experienceText) : []
     const education = picks.education ? parseEducation(draft.educationText) : []
+    const courses = picks.courses ? parseCourses(draft.coursesText) : []
+    const languages = picks.languages ? parseLanguages(draft.languagesText) : []
 
     const next: Resume = {
       ...current,
@@ -79,6 +85,12 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
           ? education.map((item) => ({ ...item, id: newId('edu') }))
           : current.education,
       skills: picks.skills && draft.skills.length > 0 ? draft.skills : current.skills,
+      courses:
+        courses.length > 0 ? courses.map((item) => ({ ...item, id: newId('course') })) : current.courses,
+      languages:
+        languages.length > 0
+          ? languages.map((item) => ({ ...item, id: newId('lang') }))
+          : current.languages,
     }
 
     /*
@@ -143,6 +155,7 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
         {stage.name === 'review' ? (
           <Review
             draft={stage.draft}
+            replaces={current.experience.length > 0 || current.education.length > 0}
             picks={picks}
             onToggle={(key) => setPicks((p) => ({ ...p, [key]: !p[key] }))}
             onApply={() => apply(stage.draft)}
@@ -187,12 +200,15 @@ function Row({
 
 function Review({
   draft,
+  replaces,
   picks,
   onToggle,
   onApply,
   onCancel,
 }: {
   draft: ImportDraft
+  /** The open resume already has entries, and applying writes over them. */
+  replaces: boolean
   picks: Picks
   onToggle: (key: keyof Picks) => void
   onApply: () => void
@@ -200,10 +216,17 @@ function Review({
 }) {
   const experience = useMemo(() => parseExperience(draft.experienceText), [draft.experienceText])
   const education = useMemo(() => parseEducation(draft.educationText), [draft.educationText])
+  const courses = useMemo(() => parseCourses(draft.coursesText), [draft.coursesText])
+  const languages = useMemo(() => parseLanguages(draft.languagesText), [draft.languagesText])
+  const leftovers = useMemo(
+    () => [...draft.leftovers, ...unplacedExperience(draft.experienceText)],
+    [draft.leftovers, draft.experienceText],
+  )
 
   return (
     <div className="flex flex-col gap-4">
       <Notice>{copy.import.reviewHint}</Notice>
+      {replaces ? <Notice tone="warning">{copy.import.replaces}</Notice> : null}
 
       <div>
         <Row
@@ -226,15 +249,21 @@ function Review({
         />
         <Row
           label={`Experiencia (${experience.length} ${experience.length === 1 ? 'puesto' : 'puestos'})`}
-          value={experience.map((e) => `${e.role || 'sin puesto'} · ${e.company}`).join(' | ')}
+          value={experience.map((e) => `${e.role || 'sin puesto'} · ${e.company} (${formatRange({ ...e, id: '' })})`).join(' | ')}
           checked={picks.experience}
           onToggle={() => onToggle('experience')}
         />
         <Row
           label={`Educación (${education.length} ${education.length === 1 ? 'estudio' : 'estudios'})`}
-          value={education.map((e) => [e.title, e.institution].filter(Boolean).join(' · ')).join(' | ')}
+          value={education.map((e) => [e.title, e.institution, formatYearMonth(e.endDate)].filter(Boolean).join(' · ')).join(' | ')}
           checked={picks.education}
           onToggle={() => onToggle('education')}
+        />
+        <Row
+          label={`Cursos (${courses.length})`}
+          value={courses.map((c) => [c.title, c.institution, c.endDate].filter(Boolean).join(' · ')).join(' | ')}
+          checked={picks.courses}
+          onToggle={() => onToggle('courses')}
         />
         <Row
           label={`Habilidades (${draft.skills.length})`}
@@ -242,13 +271,19 @@ function Review({
           checked={picks.skills}
           onToggle={() => onToggle('skills')}
         />
+        <Row
+          label={`Idiomas (${languages.length})`}
+          value={languages.map((l) => [l.name, l.level].filter(Boolean).join(' ')).join(' · ')}
+          checked={picks.languages}
+          onToggle={() => onToggle('languages')}
+        />
       </div>
 
-      {draft.leftovers.length > 0 ? (
+      {leftovers.length > 0 ? (
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs font-medium text-muted-foreground">{copy.import.leftovers}</p>
           <ul className="mt-1.5 flex flex-col gap-1">
-            {draft.leftovers.map((line, index) => (
+            {leftovers.map((line, index) => (
               <li key={index} className="text-xs">
                 {line}
               </li>

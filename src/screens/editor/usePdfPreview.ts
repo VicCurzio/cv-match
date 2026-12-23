@@ -53,6 +53,8 @@ function previewKey(resume: Resume, options: BuildOptions): string {
     options.profile.id,
     options.atsMode,
     options.template,
+    // Untranslated, the English resume has the same texts; its headings still change.
+    options.locale ?? 'es',
   ])
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseEducation } from './parseEducation'
+import { parseCourses, parseEducation } from './parseEducation'
 
 describe('education comes back as entries, not as one paragraph', () => {
   it('reads a study written as title, institution and year', () => {
@@ -118,6 +118,21 @@ describe('years written without spaces', () => {
   ])('reads %s', (line, endDate) => {
     expect(parseEducation([line, 'Colegio Nacional'].join('\n'))).toEqual([
       { title: 'Bachiller en Economía', institution: 'Colegio Nacional', endDate, inProgress: false },
+    ])
+  })
+})
+
+describe('courses', () => {
+  it('reads one per line when none has a date', () => {
+    expect(parseCourses('Excel avanzado - UTN\nAtención al cliente - CAC').map((c) => [c.title, c.institution])).toEqual([
+      ['Excel avanzado', 'UTN'],
+      ['Atención al cliente', 'CAC'],
+    ])
+  })
+
+  it('keeps the year alone', () => {
+    expect(parseCourses('Excel avanzado - UTN 2023')).toEqual([
+      { title: 'Excel avanzado', institution: 'UTN', endDate: '2023', inProgress: false },
     ])
   })
 })

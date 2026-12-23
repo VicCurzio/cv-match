@@ -154,6 +154,7 @@ describe('layoutFacts', () => {
       lines: [],
       text: '',
       offPage: [],
+      spacedOut: [],
       hasImage: false,
       fonts: [],
     })

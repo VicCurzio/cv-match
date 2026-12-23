@@ -1,4 +1,4 @@
-import { NAMED_MONTH_YEAR, NUMERIC_MONTH_YEAR, parseMonth, yearOf } from './parseExperience'
+import { NAMED_MONTH_YEAR, NUMERIC_MONTH_YEAR, parseMonth, withoutDays, yearOf } from './parseExperience'
 
 /**
  * Best-effort split of the education block into entries.
@@ -118,7 +118,7 @@ function entryFrom(parts: string[], dateLine: string | null): ParsedEducation | 
 }
 
 export function parseEducation(text: string): ParsedEducation[] {
-  const lines = text
+  const lines = withoutDays(text)
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
@@ -170,4 +170,24 @@ export function parseEducation(text: string): ParsedEducation[] {
   }
 
   return entries
+}
+
+export interface ParsedCourse {
+  title: string
+  institution: string
+  /** The year alone: it is all a course needs, and usually all there is. */
+  endDate?: string
+  inProgress: boolean
+}
+
+/**
+ * Courses are written like studies, with one difference: a list of them with no
+ * dates is one course per line, not pairs of title and institution.
+ */
+export function parseCourses(text: string): ParsedCourse[] {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  const entries = lines.some(hasDate)
+    ? parseEducation(text)
+    : lines.map((line) => entryFrom([line], null)).filter((entry) => entry !== null)
+  return entries.map(({ endDate, ...entry }) => (endDate ? { ...entry, endDate: endDate.slice(0, 4) } : entry))
 }

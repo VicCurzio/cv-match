@@ -1,3 +1,5 @@
+import { BULLET_MARK } from '@/shared/utils/printable'
+
 const MONTHS: Record<string, string> = {
   ene: '01', enero: '01', jan: '01', january: '01',
   feb: '02', febrero: '02', february: '02',
@@ -90,9 +92,27 @@ export const NUMERIC_MONTH_YEAR = String.raw`(?<!\d)\d{1,2}[-/](?:19|20)\d{2}(?!
 
 const DATE_PART = String.raw`(?:${NAMED_MONTH_YEAR}|${NUMERIC_MONTH_YEAR}|\d{4})`
 const RANGE_RE = new RegExp(
-  String.raw`(${DATE_PART})\s*(?:-|–|—|a|hasta|to)\s*(${DATE_PART}|actualidad|presente|actual|hoy|present|current)`,
+  String.raw`(${DATE_PART})\s*(?:-|–|—|al?|hasta|to)\s*(${DATE_PART}|actualidad|presente|actual|hoy|present|current)`,
   'i',
 )
+
+/** `Desde marzo 2023`: a job still going, written without its other end. */
+const SINCE_RE = new RegExp(String.raw`\b(?:desde|since)\s+(${DATE_PART})`, 'i')
+
+/** `15/03/2020` as `03/2020`. A resume never needs the day, and the patterns here do not know it. */
+export function withoutDays(text: string): string {
+  return text.replace(/(?<![\d/.-])\d{1,2}([/.-])(\d{1,2})\1((?:19|20)\d{2})(?!\d)/g, '$2/$3')
+}
+
+/** The line without its dates: what is left of it names the job. */
+function withoutRange(line: string): string {
+  return line
+    .replace(RANGE_RE, '')
+    .replace(SINCE_RE, '')
+    .replace(/\bdesde\s*$/i, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/^[\s|,;·]+|[\s|,;·-]+$/g, '')
+}
 
 /** A part of a range. An unreadable month costs the month, not the whole job. */
 function rangeEdge(raw: string, edge: 'start' | 'end'): string | null {
@@ -103,7 +123,11 @@ function rangeEdge(raw: string, edge: 'start' | 'end'): string | null {
 /** True when the line is mostly a date range rather than prose. */
 export function dateRangeOf(line: string): { start: string; end: string | null } | null {
   const match = RANGE_RE.exec(line)
-  if (!match) return null
+  if (!match) {
+    const since = SINCE_RE.exec(line)?.[1]
+    const start = since ? rangeEdge(since, 'start') : null
+    return start ? { start, end: null } : null
+  }
 
   const start = rangeEdge(match[1] ?? '', 'start')
   if (!start) return null
@@ -115,7 +139,8 @@ export function dateRangeOf(line: string): { start: string; end: string | null }
   return { start, end }
 }
 
-const BULLET_RE = /^[-•·*–—]\s*/
+/** An extracted line: a dash with no space after it is still a bullet there. */
+const BULLET_RE = new RegExp(`${BULLET_MARK.source}|^[-*–—]`, 'u')
 
 /**
  * Best-effort split of an experience block into entries.
@@ -133,8 +158,24 @@ function splitRoleAndCompany(title: string): { role: string; company: string } {
   return { role: role.trim(), company: company.trim() }
 }
 
+/**
+ * The lines of the block that no job took: whatever comes before the first
+ * date, or all of it when there is no date to anchor on. Handed back so the
+ * person can place them -- they used to disappear.
+ */
+export function unplacedExperience(text: string): string[] {
+  const lines = withoutDays(text).split('\n').map((l) => l.trim()).filter(Boolean)
+  const first = lines.findIndex((line) => dateRangeOf(line))
+  if (first === -1) return lines
+  const title = parseExperience(text)[0]
+  return lines.slice(0, first).filter((line) => {
+    const { role, company } = splitRoleAndCompany(line)
+    return !(title && role === title.role && (!company || company === title.company))
+  })
+}
+
 export function parseExperience(text: string): ParsedExperience[] {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = withoutDays(text).split('\n').map((l) => l.trim()).filter(Boolean)
 
   // Anchor on the date ranges: they are the only unambiguous marker in a resume.
   const anchors = lines
@@ -158,7 +199,7 @@ export function parseExperience(text: string): ParsedExperience[] {
     // The middle dot is in the strip set because the extractor writes one
     // wherever a wide gap separated two runs of the same row -- which is exactly
     // what sits between a job title and the dates drawn at the far margin.
-    const inline = anchor.line.replace(RANGE_RE, '').replace(/[\s|,;·-]+$/, '').trim()
+    const inline = withoutRange(anchor.line)
     if (inline) return inline
 
     const above = lines[anchor.index - 1]

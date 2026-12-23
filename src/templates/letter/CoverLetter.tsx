@@ -38,7 +38,7 @@ function makeStyles(serifHeadings: boolean) {
     date: { fontSize: 9.5, color: PAGE.inkSoft, marginBottom: 18 },
     recipient: { fontFamily: 'Helvetica-Bold', fontSize: 10.5 },
     company: { fontSize: 10, color: PAGE.inkSoft, marginBottom: 16 },
-    paragraph: { marginBottom: 11, textAlign: 'justify' },
+    paragraph: { marginBottom: 11 },
     signOff: { marginTop: 16 },
     signature: { fontFamily: 'Helvetica-Bold', marginTop: 22 },
   })

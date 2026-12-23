@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   sideTitle: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 9,
-    letterSpacing: 1,
+    // No `letterSpacing`: readers take the gaps for spaces (`spacedOut` in readPdfText).
     color: PAGE.accent,
     marginTop: 14,
     marginBottom: 5,
@@ -84,7 +84,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 11,
-    letterSpacing: 0.8,
     color: PAGE.accent,
     marginBottom: 6,
   },
@@ -95,7 +94,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   section: { marginBottom: 14 },
-  summary: { fontSize: 10, textAlign: 'justify' },
+  summary: { fontSize: 10 },
   entry: { marginBottom: 10 },
   role: { fontFamily: 'Helvetica-Bold', fontSize: 10.5 },
   company: { fontSize: 9.5, color: PAGE.inkSoft },

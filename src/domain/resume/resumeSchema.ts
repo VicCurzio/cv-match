@@ -19,7 +19,11 @@ export const experienceItemSchema = z.object({
   role: z.string(),
   company: z.string(),
   location: z.string().optional(),
-  startDate: yearMonth,
+  /**
+   * Empty until the person writes it. It used to be born as "2024-01", and
+   * whoever missed it sent a resume with an invented date.
+   */
+  startDate: yearMonth.or(z.literal('')),
   /** `null` means "still working here". */
   endDate: yearMonth.nullable(),
   bullets: z.array(z.string()),

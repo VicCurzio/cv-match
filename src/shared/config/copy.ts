@@ -200,6 +200,8 @@ export const copy = {
       'Esto es lo que pudimos leer. Un CV no guarda su estructura por dentro, así que revisá antes de aplicar: destildá lo que esté mal y después corregí lo que haga falta en el formulario.',
     notFound: 'no lo encontramos',
     leftovers: 'Esto no supimos dónde ponerlo. Copialo a mano donde corresponda:',
+    replaces:
+      'Este CV ya tiene datos: lo que dejes tildado reemplaza lo que había en esa sección. Destildá lo que quieras conservar.',
     apply: 'Aplicar al CV',
     another: 'Probar con otro archivo',
     tryAnother: 'Elegir otro archivo',

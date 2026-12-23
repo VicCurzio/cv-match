@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { draftLetter } from '@/domain/letter/letterModel'
 import { AR_PROFILE, INTL_PROFILE } from '@/domain/market/marketProfile'
-import { administrativeAr, longAr } from '@/test/fixtures'
+import { administrativeAr, cleanAr, longAr } from '@/test/fixtures'
 import { TINY_JPEG, readPdf } from '@/test/pdfText'
 import { buildLetterPdf, buildPdf } from './buildPdf'
 
@@ -476,4 +476,29 @@ describe('a qualified language level reaches the file', () => {
       expect(broken).toEqual([])
     })
   }
+})
+
+/**
+ * "EXPERIENCIA LABORAL" with its letters spread for looks was extracted by
+ * pdftotext as "EX P ER I ENCIA L AB ORAL". The text was in the file, and every
+ * test that joined the glyphs passed.
+ */
+describe('a program reads the words the page shows', () => {
+  it.each(['harvard', 'modern'] as const)('%s spreads the letters of no word', async (template) => {
+    expect((await render({ profile: AR_PROFILE, atsMode: false, template })).spacedOut).toEqual([])
+  })
+
+  it('writes symbols and pasted bullets as readable text', async () => {
+    const [job] = cleanAr.experience
+    if (!job) throw new Error('the fixture has a job')
+    const resume = {
+      ...cleanAr,
+      summary: 'Ventas → cobranzas. Gestio\u0301n de cuentas.',
+      experience: [{ ...job, bullets: ['● Atendí 40 clientes'] }],
+    }
+    const blob = await buildPdf(resume, { profile: AR_PROFILE, atsMode: true, template: 'harvard' })
+    const { text, lines } = await readPdf(new Uint8Array(await blob.arrayBuffer()))
+    expect(text).toContain('Ventas -> cobranzas. Gestión de cuentas.')
+    expect(lines).toContain('Atendí 40 clientes')
+  })
 })

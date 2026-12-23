@@ -37,7 +37,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Times-Bold',
     fontSize: 20,
     textAlign: 'center',
-    letterSpacing: 0.5,
   },
   headline: {
     fontSize: 10.5,
@@ -59,13 +58,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: 'Times-Bold',
     fontSize: 11,
-    letterSpacing: 1.1,
+    // No `letterSpacing`, here or in any style: readers take the gaps for spaces (`spacedOut` in readPdfText).
     borderBottomWidth: 0.8,
     borderBottomColor: PAGE.ink,
     paddingBottom: 2,
     marginBottom: 5,
   },
-  summary: { fontSize: 10, textAlign: 'justify' },
+  summary: { fontSize: 10 },
   entry: { marginBottom: 7 },
   entryHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   /*

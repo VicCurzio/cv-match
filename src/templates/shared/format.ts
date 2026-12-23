@@ -29,6 +29,8 @@ export function formatYearMonth(value: string | undefined | null, locale: Locale
 }
 
 export function formatRange(item: ExperienceItem, locale: Locale = 'es'): string {
+  // Without a start there is no period: "- actualidad" alone reads as a mistake.
+  if (!item.startDate) return formatYearMonth(item.endDate, locale)
   const start = formatYearMonth(item.startDate, locale)
   const end = item.endDate === null ? LABELS[locale].present : formatYearMonth(item.endDate, locale)
   return end ? `${start} - ${end}` : start
