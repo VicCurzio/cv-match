@@ -73,6 +73,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The browser draws them at 13 px: a small target, and small next to the text. */
+input[type='checkbox'] {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  accent-color: var(--color-primary);
+}
+
 *:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;

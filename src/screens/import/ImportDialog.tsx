@@ -8,7 +8,7 @@ import { parseLanguages } from '@/domain/ingest/parseLanguages'
 import { resumeSchema, type Resume } from '@/domain/resume/resumeSchema'
 import { newId } from '@/domain/resume/useResume'
 import { Button } from '@/shared/ui/Button'
-import { Notice } from '@/shared/ui/Card'
+import { LiveRegion, Notice } from '@/shared/ui/Card'
 import { Dialog } from '@/shared/ui/Dialog'
 import { copy } from '@/shared/config/copy'
 import { formatRange, formatYearMonth } from '@/templates/shared/format'
@@ -140,15 +140,16 @@ export function ImportDialog({ current, onApply, onClose }: Props) {
           </p>
         ) : null}
 
+        <LiveRegion>
+          {stage.name === 'failed' ? <Notice tone="warning">{stage.message}</Notice> : null}
+        </LiveRegion>
+
         {stage.name === 'failed' ? (
-          <div className="flex flex-col gap-4">
-            <Notice tone="warning" live>{stage.message}</Notice>
-            <div className="flex gap-2">
-              <Button onClick={() => setStage({ name: 'choose' })}>{copy.import.tryAnother}</Button>
-              <Button variant="ghost" onClick={onClose}>
-                {copy.import.byHand}
-              </Button>
-            </div>
+          <div className="mt-4 flex gap-2">
+            <Button onClick={() => setStage({ name: 'choose' })}>{copy.import.tryAnother}</Button>
+            <Button variant="ghost" onClick={onClose}>
+              {copy.import.byHand}
+            </Button>
           </div>
         ) : null}
 

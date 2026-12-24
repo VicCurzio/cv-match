@@ -144,6 +144,20 @@ export function EditorScreen({ state }: { state: ResumeState }) {
 
   return (
     <main className="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 py-8">
+      {/*
+        About ten controls come before the form. Focus is moved by hand, not by
+        following the hash: the history entry carries the enlarged page.
+      */}
+      <a
+        href="#cv-form"
+        className="sr-only rounded-md bg-card text-sm font-medium text-primary focus:not-sr-only focus:fixed focus:px-3 focus:py-2 focus:top-2 focus:left-2 focus:z-50"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById('cv-form')?.focus()
+        }}
+      >
+        {copy.editor.skipToForm}
+      </a>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="flex items-center gap-3 text-xs font-medium tracking-widest text-primary uppercase">
@@ -281,7 +295,7 @@ export function EditorScreen({ state }: { state: ResumeState }) {
       <div role="status" className="empty:-mb-6">{message ? <Notice>{message}</Notice> : null}</div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(420px,42%)]">
-        <div className="flex flex-col gap-4">
+        <div id="cv-form" tabIndex={-1} className="flex flex-col gap-4 outline-none">
           {activeVersion ? (
             <VersionForm
               base={base}

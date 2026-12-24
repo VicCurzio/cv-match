@@ -66,6 +66,10 @@ export function Dialog({ label, onClose, className, align = 'start', children }:
      */
     panel.current?.focus()
 
+    // The wheel must move the dialog, not the page behind the overlay.
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.stopPropagation()
@@ -87,6 +91,7 @@ export function Dialog({ label, onClose, className, align = 'start', children }:
     document.addEventListener('keydown', onKeyDown, true)
     return () => {
       document.removeEventListener('keydown', onKeyDown, true)
+      document.body.style.overflow = previousOverflow
       // Back to the button that opened it, not to the top of the page.
       opener?.focus()
     }

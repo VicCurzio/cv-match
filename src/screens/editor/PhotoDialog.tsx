@@ -1,4 +1,4 @@
-import { X, ZoomIn } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X, ZoomIn } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { compressPhoto } from '@/domain/photo/compressPhoto'
 import { baseScale, clampOffset, cropRectFor } from '@/domain/photo/cropRect'
@@ -10,6 +10,15 @@ import { copy } from '@/shared/config/copy'
 /** Side of the square preview, in CSS pixels. */
 const VIEW = 240
 const MAX_ZOOM = 3
+/** How far one arrow key or one move button shifts the photo, in CSS pixels. */
+const STEP = 10
+
+const MOVES = [
+  { key: 'ArrowLeft', x: -STEP, y: 0, label: copy.photo.moveLeft, Icon: ArrowLeft },
+  { key: 'ArrowUp', x: 0, y: -STEP, label: copy.photo.moveUp, Icon: ArrowUp },
+  { key: 'ArrowDown', x: 0, y: STEP, label: copy.photo.moveDown, Icon: ArrowDown },
+  { key: 'ArrowRight', x: STEP, y: 0, label: copy.photo.moveRight, Icon: ArrowRight },
+] as const
 
 interface Props {
   file: File
@@ -23,8 +32,9 @@ interface Props {
  *
  * The automatic centred square is wrong often enough to matter: phone photos are
  * portrait and heads sit above centre, so the default crop lands on a chin. The
- * controls are the two that solve it -- drag to frame, slider to zoom -- and
- * nothing else.
+ * controls are the two that solve it -- move to frame, slider to zoom -- and
+ * nothing else. Moving is dragging, the arrow keys or the four buttons: with
+ * dragging alone, nobody without a mouse or a touch screen could frame a photo.
  */
 export function PhotoDialog({ file, onDone, onError, onClose }: Props) {
   const [src, setSrc] = useState<string | null>(null)
@@ -54,6 +64,10 @@ export function PhotoDialog({ file, onDone, onError, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, natural])
 
+  function move({ x, y }: { x: number; y: number }) {
+    setOffset((current) => clamp({ x: current.x + x, y: current.y + y }))
+  }
+
   async function confirm() {
     if (!natural) return
     setBusy(true)
@@ -81,6 +95,16 @@ export function PhotoDialog({ file, onDone, onError, onClose }: Props) {
         <div
           className="relative overflow-hidden rounded-full bg-muted"
           style={{ width: VIEW, height: VIEW, cursor: dragging.current ? 'grabbing' : 'grab' }}
+          role="group"
+          tabIndex={0}
+          aria-label={copy.photo.frame}
+          onKeyDown={(e) => {
+            const step = MOVES.find(({ key }) => key === e.key)
+            if (!step) return
+            // Or the arrow would also scroll the dialog.
+            e.preventDefault()
+            move(step)
+          }}
           onPointerDown={(e) => {
             dragging.current = { x: e.clientX - offset.x, y: e.clientY - offset.y }
             e.currentTarget.setPointerCapture(e.pointerId)
@@ -116,6 +140,14 @@ export function PhotoDialog({ file, onDone, onError, onClose }: Props) {
               }}
             />
           ) : null}
+        </div>
+
+        <div className="flex gap-2">
+          {MOVES.map(({ key, label, Icon, ...step }) => (
+            <Button key={key} size="icon" aria-label={label} onClick={() => move(step)}>
+              <Icon />
+            </Button>
+          ))}
         </div>
 
         <label className="flex w-full items-center gap-3">

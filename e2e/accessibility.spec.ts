@@ -61,3 +61,48 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(luminance > 0.5).toBe(colorScheme === 'light')
   })
 }
+
+test('the skip link takes focus to the form, and shows while it has it', async ({ page }) => {
+  await seed(page, savedDocument())
+  await page.goto('editor')
+  const link = page.getByRole('link', { name: 'Saltar al formulario' })
+  await expect(link).toHaveCSS('width', '1px')
+  await link.focus()
+  await expect(link).toHaveCSS('position', 'fixed')
+  await expect(link).toHaveCSS('padding-left', '12px')
+  await link.press('Enter')
+  await expect(page.locator('#cv-form')).toBeFocused()
+  expect(page.url()).not.toContain('#')
+})
+
+test("a field's hint and its error are read with the field", async ({ page }) => {
+  await seed(page, savedDocument())
+  await page.goto('editor')
+  await expect(page.getByLabel('Habilidades (una por línea)')).toHaveAccessibleDescription(/Sumá herramientas/)
+  const since = page.getByLabel('Desde (mes y año)')
+  await since.fill('ayer')
+  await expect(since).toHaveAccessibleDescription(/03\/2021/)
+})
+
+test('a notice appears inside a region that was already in the page', async ({ page }) => {
+  await seed(page, savedDocument())
+  await page.goto('editor')
+  await expect(page.getByLabel('Filtro automático')).toBeVisible()
+  await page.evaluate(() => {
+    for (const region of document.querySelectorAll('[role="status"]')) region.setAttribute('data-before', '')
+  })
+  await page.getByLabel('Filtro automático').check()
+  await expect(page.locator('[data-before]').getByText('ningún lector la procesa')).toBeVisible()
+})
+
+test('the page behind an open dialog does not scroll', async ({ page }) => {
+  await seed(page, savedDocument())
+  await page.goto('editor')
+  const overflow = () => page.evaluate(() => document.body.style.overflow)
+  await page.getByRole('button', { name: 'Importar CV existente' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await overflow()).toBe('hidden')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await overflow()).toBe('')
+})

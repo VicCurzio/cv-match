@@ -10,7 +10,7 @@ import {
   type TranslatorAvailability,
 } from '@/domain/translate/browserTranslator'
 import { Button } from '@/shared/ui/Button'
-import { Notice, Section } from '@/shared/ui/Card'
+import { LiveRegion, Notice, Section } from '@/shared/ui/Card'
 import { TextAreaField, TextField } from '@/shared/ui/Field'
 import { copy } from '@/shared/config/copy'
 import { addedNumbers } from '@/shared/utils/text'
@@ -166,11 +166,7 @@ export function TranslationForm({ base, segments, translation, onChange, market,
           </div>
         ) : null}
 
-        {failed ? (
-          <Notice tone="warning" live>
-            {t.failed}
-          </Notice>
-        ) : null}
+        <LiveRegion>{failed ? <Notice tone="warning">{t.failed}</Notice> : null}</LiveRegion>
 
         {segments.length > 0 ? (
           <p role="status" className="text-sm">

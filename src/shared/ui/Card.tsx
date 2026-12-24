@@ -37,6 +37,21 @@ export function Section({
   )
 }
 
+/**
+ * Holds the notices that APPEAR in reaction to something, and is always in the
+ * page: a screen reader announces what changes in a region it already knew, and
+ * may skip one that is created together with its text. Empty, it leaves the
+ * layout, so it does not add a gap; `display: none` would remove it for the
+ * screen reader too.
+ */
+export function LiveRegion({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="flex flex-col gap-4 empty:absolute empty:size-px">
+      {children}
+    </div>
+  )
+}
+
 export function Notice({
   tone = 'info',
   live = false,
