@@ -12,7 +12,7 @@ import {
   type Version,
 } from '@/domain/resume/versions'
 import { Button } from '@/shared/ui/Button'
-import { Notice, Section } from '@/shared/ui/Card'
+import { LiveRegion, Notice, Section } from '@/shared/ui/Card'
 import { TextAreaField, TextField } from '@/shared/ui/Field'
 import { MoveButtons } from './MoveButtons'
 import { copy } from '@/shared/config/copy'
@@ -322,11 +322,11 @@ function BulletEditor({
         value={text}
         onChange={(e) => onChange(e.target.value.split('\n'))}
       />
-      {rewrite.status === 'blocked' ? (
-        <Notice tone="warning" live>
-          {copy.versions.bulletsBlocked(rewrite.added)}
-        </Notice>
-      ) : null}
+      <LiveRegion>
+        {rewrite.status === 'blocked' ? (
+          <Notice tone="warning">{copy.versions.bulletsBlocked(rewrite.added)}</Notice>
+        ) : null}
+      </LiveRegion>
       <OverrideStatus changed onReset={() => onChange(undefined)} />
     </div>
   )

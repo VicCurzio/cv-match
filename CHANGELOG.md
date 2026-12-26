@@ -7,6 +7,8 @@ Versionado según [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **La foto se encuadra sin mouse**: con las flechas del teclado o con cuatro botones, además de arrastrarla.
+- Un enlace "Saltar al formulario" en el editor, para quien navega con teclado.
 - **Importar un CV o cargar una copia desde el inicio**, sin pasar antes por las preguntas.
 - **Subir y bajar** puestos, estudios, cursos e idiomas, también con teclado. Un puesto nuevo va primero.
 - **"Deshacer"** al quitar un puesto, estudio, curso o idioma.
@@ -16,6 +18,8 @@ Versionado según [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- El error o la ayuda de un campo se lee junto con ese campo en un lector de pantalla.
+- La página de atrás ya no se desplaza con un diálogo abierto, y las casillas son más grandes.
 - **Un puesto largo salía con los renglones encimados** en el PDF, y un perfil muy largo se caía de la hoja. Ahora siguen en la página siguiente.
 - En la plantilla Harvard el título se imprimía pegado al nombre.
 - **Los títulos del PDF se leían cortados** ("EX P ER I ENCIA L AB ORAL"): las plantillas ya no separan letras ni justifican el texto.

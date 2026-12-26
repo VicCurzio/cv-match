@@ -4,7 +4,7 @@ import { MARKET_PROFILES, type MarketId } from '@/domain/market/marketProfile'
 import { parseCopy, type Settings, type StoredCv } from '@/domain/resume/storage'
 import type { CvSummary } from '@/domain/resume/useResume'
 import { RecoveryNotice } from '@/screens/recovery/RecoveryNotice'
-import { Card, Notice } from '@/shared/ui/Card'
+import { Card, LiveRegion, Notice } from '@/shared/ui/Card'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Button } from '@/shared/ui/Button'
 import { copy } from '@/shared/config/copy'
@@ -171,7 +171,7 @@ export function StartScreen({ cvs, onStart, onImport, onLoadCopy, onOpen, onBack
             }}
           />
         </div>
-        {copyError ? <Notice tone="warning" live>{copyError}</Notice> : null}
+        <LiveRegion>{copyError ? <Notice tone="warning">{copyError}</Notice> : null}</LiveRegion>
       </section>
 
       <section className="flex flex-col gap-3">

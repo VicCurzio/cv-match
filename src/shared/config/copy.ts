@@ -59,6 +59,7 @@ export const copy = {
     preview: 'Vista previa',
     myCvs: 'Mis CV',
     zoom: 'Ampliar',
+    skipToForm: 'Saltar al formulario',
     openPage: (page: number, total: number) =>
       total > 1 ? `Ver la página ${page} de ${total} en grande` : 'Ver el CV en grande',
     pageCount: (total: number) => (total === 1 ? '1 página' : `${total} páginas`),
@@ -353,9 +354,14 @@ export const copy = {
     add: 'Subir foto',
     remove: 'Quitar foto',
     frameTitle: 'Encuadrá tu foto',
-    frameHint: 'Arrastrá para mover y usá la barra para acercar.',
+    frameHint: 'Movela arrastrando, con las flechas del teclado o con los botones, y usá la barra para acercar.',
+    frame: 'Encuadre: movelo con las flechas',
     frameNote:
       'Buscá que la cara ocupe buena parte del círculo y quede un poco de aire arriba de la cabeza.',
+    moveLeft: 'Mover la foto a la izquierda',
+    moveUp: 'Mover la foto hacia arriba',
+    moveDown: 'Mover la foto hacia abajo',
+    moveRight: 'Mover la foto a la derecha',
     zoom: 'Acercar',
     use: 'Usar esta foto',
     saving: 'Guardando...',

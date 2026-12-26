@@ -18,7 +18,7 @@ import {
 } from '@/domain/resume/resumeSchema'
 import { newId } from '@/domain/resume/useResume'
 import { Button } from '@/shared/ui/Button'
-import { Section, Notice } from '@/shared/ui/Card'
+import { LiveRegion, Section, Notice } from '@/shared/ui/Card'
 import { SelectField, TextAreaField, TextField } from '@/shared/ui/Field'
 import { copy } from '@/shared/config/copy'
 import { moved, toYearMonth } from '@/shared/utils/text'
@@ -376,15 +376,11 @@ export function ResumeForm({ resume, profile, atsMode, onChange, onPhotoError }:
             ) : null}
           </div>
 
-          {photoForbidden ? (
-            <Notice tone="warning" live>{copy.photo.blockedByMarket}</Notice>
-          ) : null}
-          {!photoForbidden && atsMode ? (
-            <Notice tone="warning" live>{copy.photo.blockedByAts}</Notice>
-          ) : null}
-          {resume.personal.photo && photoDisabled ? (
-            <Notice>{copy.photo.keptNotExported}</Notice>
-          ) : null}
+          <LiveRegion>
+            {photoForbidden ? <Notice tone="warning">{copy.photo.blockedByMarket}</Notice> : null}
+            {!photoForbidden && atsMode ? <Notice tone="warning">{copy.photo.blockedByAts}</Notice> : null}
+            {resume.personal.photo && photoDisabled ? <Notice>{copy.photo.keptNotExported}</Notice> : null}
+          </LiveRegion>
         </div>
 
         {personalDataAllowed || personalDataLoaded ? (
